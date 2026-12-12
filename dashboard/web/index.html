@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Flotta AMTS · Catania</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="sample.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">CATANIA · TRASPORTO PUBBLICO</p><h1>Flotta AMTS</h1></div>
+    <div class="header-links"><p id="source" role="status">Caricamento posizioni…</p><a href="/collaudo">Collaudo automatico</a><a href="/prestazioni">Puntualità e rallentamenti</a></div>
+  </header>
+  <main>
+    <aside aria-label="Elenco autobus">
+      <div class="controls">
+        <div class="controls-heading">
+          <h2>Autobus <span id="count"></span></h2>
+          <button id="reset" type="button" disabled>Azzera filtri</button>
+        </div>
+        <label for="search">Matricola o modello</label>
+        <input id="search" type="search" placeholder="Cerca autobus" autocomplete="off">
+        <div class="filter-grid">
+        <div><label for="line">Linea</label>
+        <select id="line"><option value="all">Tutte</option></select></div>
+        <div><label for="service">Servizio della linea</label>
+        <select id="service">
+          <option value="all">Tutti</option><option value="urban">Urbano a Catania</option>
+          <option value="interurban">Intercomunale</option><option value="local">Locale in altro comune</option>
+          <option value="unknown">Da verificare</option>
+        </select></div>
+        <div><label for="state">Stato del mezzo</label>
+        <select id="state">
+          <option value="all">Tutti gli stati</option><option value="moving">In movimento</option>
+          <option value="stopped">Sosta stimata</option><option value="unknown">Stato incerto</option>
+          <option value="stale">Dato non recente</option>
+        </select></div>
+        <div><label for="fuel">Alimentazione</label>
+        <select id="fuel">
+          <option value="all">Tutte</option><option>Elettrico</option>
+          <option>Metano (CNG)</option><option>Gasolio</option>
+          <option value="unknown">Da verificare</option>
+        </select></div>
+        </div>
+        <label for="alert">Segnalazioni attive</label>
+        <select id="alert">
+          <option value="all">Tutti gli autobus</option>
+          <option value="active">Solo mezzi con segnalazione</option>
+          <option value="deviation">Possibile deviazione</option>
+          <option value="depot">Sosta nel piazzale Rimessa 8</option>
+        </select>
+      </div>
+      <ul id="buses"></ul>
+    </aside>
+    <section class="map-panel" aria-label="Mappa di Catania">
+      <div class="map-viewport">
+        <div id="map"></div>
+        <button id="fit" type="button">Inquadra autobus</button>
+        <section id="detail" hidden aria-label="Dettagli autobus"></section>
+      </div>
+      <div class="map-legend" role="group" aria-labelledby="legend-title">
+        <span id="legend-title">Legenda autobus</span>
+        <ul>
+          <li><span class="dot moving" aria-hidden="true"></span>In movimento</li>
+          <li><span class="dot stopped" aria-hidden="true"></span>Sosta stimata alla fermata</li>
+          <li><span class="dot unknown" aria-hidden="true"></span>Stato incerto</li>
+          <li><span class="dot stale" aria-hidden="true"></span>GPS non recente</li>
+          <li><span class="alert-badge" aria-hidden="true">!</span>Segnalazione attiva</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer>Posizioni GPS da AMTS via BusOne · Il servizio della linea è stimato dalle fermate <a href="https://www.amts.ct.it/open-data">GTFS AMTS</a> (IODL 2.0) e dai <a href="https://map.sitr.regione.sicilia.it/gis/rest/services/ambiti_amministrativi/confini_istat/MapServer/0">confini comunali ISTAT (SITR Sicilia)</a> · Piazzale Rimessa 8 da <a href="https://www.openstreetmap.org/way/41979236">OpenStreetMap</a>.</footer>
+</body>
+</html>

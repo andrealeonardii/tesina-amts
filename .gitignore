@@ -1,0 +1,48 @@
+# Ambienti, cache e dipendenze
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+vendor/
+
+# Compilazione dei template ACI
+/aci/*.class
+/aci/containers.json
+/aci/db.json
+*.bicepparam
+*.parameters.json
+*.params.json
+
+# Configurazioni e credenziali locali
+.env
+.env.*
+!.env.example
+.azure/
+.aws/
+.ssh/
+accessi.json
+/dashboard.json
+tb-customer.json
+**/secrets/
+**/credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+
+# Dati di esercizio, esportazioni e output locali
+*.log
+*.tsv
+*.csv
+*.sql.gz
+*.sqlite*
+*.dump
+/exports/
+/data/
+/captures/
+*.har
+feed.json
+/feeds/

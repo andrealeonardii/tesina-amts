@@ -1,0 +1,138 @@
+"""Dashboard AMTS su Azure App Service con autenticazione Microsoft Entra."""
+from pathlib import Path
+import os
+import re
+import threading
+import time
+
+from flask import Flask, abort, jsonify, request, send_from_directory
+import psycopg
+
+from fleet import snapshot
+from history import journey
+from gtfs_report import report
+from performance import summarize
+
+WEB = Path(__file__).with_name("web")
+app = Flask(__name__, static_folder=None)
+lock = threading.Lock()
+last_read = 0.0
+cached = None
+performance_lock = threading.Lock()
+performance_cache = None
+performance_read = 0.0
+
+
+def connect_readonly():
+    return psycopg.connect(
+        host=os.environ["BUS_DB_HOST"],
+        dbname="thingsboard",
+        user="bus_dashboard_reader",
+        password=os.environ["BUS_DB_PASSWORD"],
+        sslmode="verify-full",
+        sslrootcert="/etc/ssl/certs/ca-certificates.crt",
+        connect_timeout=6,
+        options="-c default_transaction_read_only=on -c statement_timeout=6000",
+    )
+
+
+@app.before_request
+def require_identity():
+    if not request.headers.get("X-MS-CLIENT-PRINCIPAL-ID"):
+        abort(401)
+
+
+@app.after_request
+def security_headers(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.get("/")
+@app.get("/<any(app.js,style.css,sample.js,collaudo.js,prestazioni.js):asset>")
+def home(asset="index.html"):
+    return send_from_directory(WEB, asset)
+
+
+@app.get("/collaudo")
+def collaudo():
+    return send_from_directory(WEB, "collaudo.html")
+
+
+@app.get("/prestazioni")
+def prestazioni():
+    return send_from_directory(WEB, "prestazioni.html")
+
+
+@app.get("/api/prestazioni")
+def performance():
+    global performance_cache, performance_read
+    with performance_lock:
+        if time.monotonic() - performance_read >= 300 or not performance_read:
+            try:
+                with connect_readonly() as db:
+                    as_of = int(time.time())
+                    rows = db.execute("SELECT * FROM public.bus_dashboard_performance_fixes()").fetchall()
+                performance_cache = summarize(rows, as_of)
+            except psycopg.Error as error:
+                app.logger.warning("Storico di rete non disponibile (%s)", type(error).__name__)
+            performance_read = time.monotonic()
+        if performance_cache is None:
+            return jsonify(error="Storico di rete non disponibile"), 503
+        return jsonify(performance_cache)
+
+
+@app.get("/api/fleet")
+def fleet():
+    global last_read, cached
+    with lock:
+        if not last_read or time.monotonic() - last_read >= 25:
+            last_read = time.monotonic()
+            try:
+                with connect_readonly() as db:
+                    rows = db.execute(
+                        "SELECT name, ts, lat, lon, route, stop, status, trip "
+                        "FROM public.bus_dashboard_recent_positions ORDER BY name, ts DESC"
+                    )
+                    tsv = "\n".join("\t".join("" if value is None else str(value) for value in row) for row in rows)
+                    cached = snapshot(tsv)
+            except (psycopg.Error, KeyError) as error:
+                app.logger.warning("Lettura PostgreSQL interrotta (%s)", type(error).__name__)
+                cached = None
+        if cached is None:
+            return jsonify(error="Lettura Azure non disponibile"), 503
+        return jsonify(cached)
+
+
+@app.get("/api/fleet/<bus_id>/journey")
+def trip(bus_id):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", bus_id):
+        abort(404)
+    try:
+        with connect_readonly() as db:
+            data = journey(db.execute(
+                "SELECT ts, lat, lon, trip, route FROM public.bus_dashboard_trip_fixes(%s) ORDER BY ts DESC",
+                ("AMTS-" + bus_id,),
+            ).fetchall())
+    except (psycopg.Error, KeyError) as error:
+        app.logger.warning("Lettura della corsa interrotta (%s)", type(error).__name__)
+        return jsonify(error="Percorso GPS non disponibile"), 503
+    return jsonify(data)
+
+
+@app.get("/api/collaudo/<bus_id>")
+def collaudo_bus(bus_id):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", bus_id):
+        abort(404)
+    try:
+        with connect_readonly() as db:
+            rows = db.execute(
+                "SELECT ts, lat, lon, trip, route FROM public.bus_dashboard_trip_fixes(%s) ORDER BY ts DESC",
+                ("AMTS-" + bus_id,),
+            ).fetchall()
+        return jsonify(report(rows))
+    except psycopg.Error as error:
+        app.logger.warning("Lettura per il collaudo interrotta (%s)", type(error).__name__)
+        return jsonify(error="GPS non disponibili"), 503

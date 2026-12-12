@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collaudo automatico · Flotta AMTS</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/collaudo.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">CATANIA · TRASPORTO URBANO</p><h1>Collaudo automatico</h1></div>
+    <div class="header-links"><a href="/">Torna alla mappa</a><a href="/prestazioni">Puntualità e rallentamenti</a></div>
+  </header>
+  <section class="report-page" aria-label="Confronto automatico AMTS">
+    <p>Confronta le ultime 24 ore di GPS salvati con orari, fermate e percorsi del GTFS AMTS.</p>
+    <form id="report-form">
+      <label for="report-bus">ID autobus</label>
+      <input id="report-bus" list="report-fleet" required maxlength="80" placeholder="Es. 1842">
+      <datalist id="report-fleet"></datalist>
+      <button id="report-load" type="submit">Analizza autobus</button>
+    </form>
+    <p id="report-status" role="status"></p>
+    <section id="report-result" hidden>
+      <label for="report-trip">Corsa e data di servizio</label>
+      <select id="report-trip"></select>
+      <p id="report-route"></p>
+      <p id="report-coverage"></p>
+      <div class="report-table">
+        <table>
+          <caption>Confronto con gli orari alle fermate</caption>
+          <thead><tr>
+            <th>Fermata</th><th>Arrivo GTFS</th><th>Ingresso GPS</th><th>Scarto arrivo</th>
+            <th>Partenza GTFS</th><th>Uscita GPS</th><th>Scarto partenza</th>
+          </tr></thead>
+          <tbody id="report-stops"></tbody>
+        </table>
+      </div>
+      <p class="muted">Ingresso e uscita misurano il passaggio entro 35 metri dalla fermata. Sono stime dal GPS. Un campo vuoto indica che il passaggio non è misurabile con i fix disponibili.</p>
+      <button type="button" id="report-export">Scarica confronto CSV</button>
+    </section>
+  </section>
+</body>
+</html>

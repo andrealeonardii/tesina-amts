@@ -1,0 +1,129 @@
+"use strict";
+
+const ui = Object.fromEntries(["status", "coverage", "line", "band", "result", "timing",
+  "map", "segments", "segments-summary"].map(id => [id, document.getElementById("performance-" + id)]));
+const clock = new Intl.DateTimeFormat("it-IT", {
+  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome",
+});
+const lineOrder = new Intl.Collator("it", {numeric: true});
+let dataset, map, layer;
+
+function node(tag, label) {
+  const element = document.createElement(tag);
+  element.textContent = label;
+  return element;
+}
+
+function slotLabel(hour) {
+  return `${String(hour).padStart(2, "0")}:00–${String(hour + 2).padStart(2, "0")}:00`;
+}
+
+function duration(seconds) {
+  const magnitude = Math.abs(seconds);
+  const amount = magnitude >= 60
+    ? `${Math.floor(magnitude / 60)} min ${magnitude % 60} s`
+    : `${magnitude} s`;
+  return (seconds > 0 ? "+" : seconds < 0 ? "−" : "") + amount;
+}
+
+function options(control, choices) {
+  const current = control.value;
+  control.replaceChildren(new Option("Tutte", "all"),
+    ...choices.map(([value, label]) => new Option(label, value)));
+  if ([...control.options].some(option => option.value === current)) control.value = current;
+  control.disabled = !choices.length;
+}
+
+function filter(items) {
+  return items.filter(item => (ui.line.value === "all" || item.line === ui.line.value) &&
+    (ui.band.value === "all" || String(item.band) === ui.band.value));
+}
+
+function render() {
+  const timing = filter(dataset.timing).sort((a, b) => lineOrder.compare(a.line, b.line) || a.band - b.band);
+  const rows = timing.map(item => {
+    const row = node("tr", "");
+    const pct = Math.round(item.onTime * 100 / item.count);
+    for (const value of [item.line, slotLabel(item.band), item.count, `${pct}%`, duration(item.median)]) {
+      row.append(node("td", value));
+    }
+    return row;
+  });
+  if (!rows.length) {
+    const row = node("tr", "");
+    const cell = node("td", "Nessun passaggio confrontabile per questi filtri.");
+    cell.colSpan = 5;
+    row.append(cell);
+    rows.push(row);
+  }
+  ui.timing.replaceChildren(...rows);
+
+  const segments = filter(dataset.segments);
+  ui["segments-summary"].textContent = segments.length
+    ? `Rallentamenti rilevati in ${segments.length} combinazioni di tratto, linea e fascia.`
+    : "Nessun rallentamento ricorrente rilevato per questi filtri.";
+  layer?.clearLayers();
+  const entries = segments.map(segment => {
+    const entry = node("li", "");
+    const button = node("button", `${segment.line} · ${segment.origin} → ${segment.target}`);
+    button.type = "button";
+    const info = node("small", `${slotLabel(segment.band)} · ${segment.slow}/${segment.count} passaggi lenti · ${segment.buses} bus · ${duration(segment.extra)} mediano nei passaggi lenti`);
+    entry.append(button, info);
+    if (map) {
+      const stroke = L.polyline(segment.path, {color: "#994214", weight: 6, opacity: .8,
+        dashArray: segment.approximate ? "6 7" : null}).addTo(layer);
+      const popup = node("div", "");
+      popup.append(node("strong", button.textContent), node("p", info.textContent));
+      stroke.bindPopup(popup);
+      button.onclick = () => {
+        map.fitBounds(stroke.getBounds(), {padding: [28, 28], maxZoom: 16});
+        stroke.openPopup();
+      };
+    } else {
+      button.disabled = true;
+    }
+    return entry;
+  });
+  ui.segments.replaceChildren(...entries);
+  if (map && segments.length) {
+    map.fitBounds(segments.flatMap(segment => segment.path), {padding: [24, 24], maxZoom: 15});
+  } else if (map) {
+    map.setView([37.512, 15.084], 12);
+  }
+}
+
+async function load() {
+  try {
+    const response = await fetch("/api/prestazioni", {cache: "no-store", signal: AbortSignal.timeout(45000)});
+    if (!response.ok) throw new Error("Storico non disponibile");
+    dataset = await response.json();
+    const range = dataset.asOf * 1000;
+    ui.status.textContent = `${clock.format(range - 86400000)} – ${clock.format(range)} · ultime 24 ore analizzate`;
+    const latest = dataset.latestFix ? ` · Ultimo GPS con corsa ${clock.format(dataset.latestFix * 1000)}` : "";
+    ui.coverage.textContent = `${dataset.trips} corse confrontabili · ${dataset.buses} autobus${latest}`;
+    ui.coverage.hidden = false;
+    ui.result.hidden = false;
+    if (!map && window.L) {
+      map = L.map(ui.map).setView([37.512, 15.084], 12);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(map);
+      layer = L.layerGroup().addTo(map);
+    } else if (!window.L) {
+      ui.map.textContent = "Mappa non disponibile.";
+    }
+    const lines = [...new Set(dataset.timing.map(item => item.line))].sort(lineOrder.compare);
+    const bands = [...new Set(dataset.timing.map(item => item.band))].sort((a, b) => a - b);
+    options(ui.line, lines.map(line => [line, line]));
+    options(ui.band, bands.map(hour => [hour, slotLabel(hour)]));
+    render();
+  } catch {
+    ui.status.textContent = dataset
+      ? "Aggiornamento non disponibile · ultimo riepilogo caricato"
+      : "Storico GPS non disponibile.";
+  }
+  setTimeout(load, 300000);
+}
+
+ui.line.onchange = ui.band.onchange = render;
+load();

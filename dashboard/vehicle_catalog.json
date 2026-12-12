@@ -1,0 +1,30 @@
+{
+  "sources": {
+    "parco": ["Capitolato AMTS · composizione del parco TPL", "https://www.amts.ct.it/bandi/Capitolato_Tecnico.pdf#page=3"],
+    "elettrici": ["AMTS · flotta elettrica Solaris e Karsan", "https://www.amts.ct.it/il-comune-di-catania-presenta-la-nuova-flotta-elettrica-di-amts"],
+    "bmc": ["AMTS · capitolato manutenzione BMC, matricole e gasolio", "https://www.amts.ct.it/bandi/Capitolato_Gara_Manutenzione_BMC_Full_Service.pdf#page=4"],
+    "man1265": ["AMTS · affidamento 1265/24, bombole metano MAN", "https://www.amts.ct.it/gare#:~:text=B28536FC5D"],
+    "citymood701": ["AMTS · affidamento 701, bombole metano Citymood", "https://www.amts.ct.it/gare#:~:text=Z9E3A2B146"],
+    "metano949": ["AMTS · affidamento 949/23, bombole metano Scania e BredaMenarini", "https://www.amts.ct.it/gare#:~:text=Z793D0E28A"],
+    "scania1540": ["AMTS · affidamento 1540, Scania matricola 4406", "https://www.amts.ct.it/gare#:~:text=B6C446B170"]
+  },
+  "series": [
+    {"from": 1831, "to": 1849, "model": "BMC Neocity 8,5 m", "fuel": "Gasolio", "refs": ["parco", "bmc"]},
+    {"from": 2020, "to": 2023, "model": "Iveco Daily C50", "refs": ["parco"]},
+    {"from": 2401, "to": 2409, "model": "MAN Lion’s City 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "man1265"]},
+    {"from": 2410, "to": 2417, "model": "MAN Lion’s City 12 m", "refs": ["parco"]},
+    {"from": 2801, "to": 2887, "model": "Karsan e-ATAK 8 m", "fuel": "Elettrico", "refs": ["parco", "elettrici"]},
+    {"from": 3401, "to": 3404, "model": "BredaMenarini Avancity 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "metano949"]},
+    {"from": 3410, "to": 3451, "model": "IIA Citymood 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "citymood701"]},
+    {"from": 4201, "to": 4250, "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "refs": ["parco", "elettrici"]},
+    {"from": 4406, "to": 4406, "brand": "Scania", "fuel": "Metano (CNG)", "refs": ["metano949", "scania1540"]},
+    {"from": 4801, "to": 4810, "model": "Solaris Urbino 18 Electric", "fuel": "Elettrico", "refs": ["parco"]}
+  ],
+  "exceptions": {
+    "4201": {"conflict": true, "refs": ["parco"]},
+    "4202": {"conflict": true, "refs": ["parco"]},
+    "4204": {"conflict": true, "refs": ["parco"]},
+    "4205": {"conflict": true, "refs": ["parco"]},
+    "4206": {"conflict": true, "refs": ["parco"]}
+  }
+}

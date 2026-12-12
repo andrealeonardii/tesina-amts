@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puntualità e rallentamenti · Flotta AMTS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="/prestazioni.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">CATANIA · FLOTTA AMTS</p><h1>Puntualità e rallentamenti</h1></div>
+    <nav class="header-links" aria-label="Dashboard"><a href="/">Mappa autobus</a><a href="/collaudo">Collaudo per autobus</a></nav>
+  </header>
+  <section class="report-page performance-page" aria-label="Prestazioni della rete">
+    <div class="performance-controls">
+      <div>
+        <p id="performance-status" role="status">Analisi delle ultime 24 ore di GPS…</p>
+        <p id="performance-coverage" class="muted" hidden></p>
+      </div>
+      <div><label for="performance-line">Linea</label><select id="performance-line" disabled><option value="all">Tutte</option></select></div>
+      <div><label for="performance-band">Fascia oraria</label><select id="performance-band" disabled><option value="all">Tutte</option></select></div>
+    </div>
+    <div id="performance-result" class="performance-grid" hidden>
+      <section aria-labelledby="timing-heading">
+        <h2 id="timing-heading">Puntualità alle fermate</h2>
+        <div class="report-table">
+          <table aria-labelledby="timing-heading">
+            <thead><tr><th>Linea</th><th>Fascia</th><th>Passaggi</th><th>Entro ±5 min</th><th>Scarto mediano</th></tr></thead>
+            <tbody id="performance-timing"></tbody>
+          </table>
+        </div>
+        <p class="muted">Scarto tra l'ingresso GPS nell'area della fermata e l'arrivo previsto. Un valore negativo indica anticipo.</p>
+      </section>
+      <section aria-labelledby="segments-heading">
+        <h2 id="segments-heading">Rallentamenti tra fermate</h2>
+        <div id="performance-map" aria-label="Mappa dei rallentamenti"></div>
+        <p id="performance-segments-summary" class="muted" role="status"></p>
+        <ul id="performance-segments"></ul>
+        <p class="muted">Mostra i tratti con almeno 3 passaggi misurabili e un rallentamento di almeno 45 secondi e del 25% su almeno 2 autobus. Il tratteggio collega le fermate dove il tratto GTFS non è ricostruibile. La causa del rallentamento resta da verificare.</p>
+      </section>
+    </div>
+  </section>
+  <footer>Posizioni GPS da AMTS via BusOne · Orari, fermate e percorsi da <a href="https://www.amts.ct.it/open-data">Open Data AMTS</a> (IODL 2.0).</footer>
+</body>
+</html>
