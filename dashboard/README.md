@@ -35,3 +35,11 @@ Per i comandi operativi impostare `BUS_WEB_APP` e `BUS_PG_SERVER` con i nomi del
 Per l’anteprima condivisibile usare la demo locale descritta nel [README principale](../README.md). `serve.py` è uno strumento di anteprima privata per operatori Azure e ascolta su loopback.
 
 I criteri di calcolo e i limiti delle stime sono descritti in [Dati e collaudo](https://github.com/andrealeonardii/tesina-amts/wiki/Dati-e-collaudo).
+
+## Deploy automatico con GitHub Actions
+
+Il workflow **Deploy dashboard Azure** prepara la dashboard con Python 3.12 e pubblica su App Service dopo ogni aggiornamento di `main`, inclusi i merge. GitHub ottiene un token a breve durata tramite OpenID Connect. L’identità gestita di Azure è dedicata alla pubblicazione della dashboard e ha il ruolo Website Contributor sul solo App Service.
+
+In **Settings → Secrets and variables → Actions → Variables** si configurano gli identificativi non riservati `AMTS_AZURE_CLIENT_ID`, `AMTS_AZURE_TENANT_ID`, `AMTS_AZURE_SUBSCRIPTION_ID`, `AMTS_AZURE_WEBAPP_NAME` e `AMTS_AZURE_RESOURCE_GROUP`. La federazione Azure usa `repo:andrealeonardii/tesina-amts:ref:refs/heads/main` come subject. Il workflow pubblica il pacchetto della web app. Collector, database e impostazioni di accesso restano gestiti separatamente.
+
+Il deploy è visibile dalla scheda **Actions**. Al termine il workflow verifica su App Service il marcatore con il commit pubblicato.

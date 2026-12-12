@@ -8,11 +8,12 @@ import secrets
 import subprocess
 import tempfile
 import time
-import zipfile
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
 import psycopg
 from psycopg import sql
+
+from deployment import build_package, publish_prebuilt
 
 HERE = Path(__file__).resolve().parent
 RG = "rg-tesina-bus-aci"
@@ -105,27 +106,9 @@ def deploy():
     with tempfile.TemporaryDirectory() as work:
         bundle = Path(work) / "dashboard.zip"
         vendor = os.environ.get("BUS_DASHBOARD_VENDOR")
-        files = [HERE / name for name in ("app.py", "fleet.py", "history.py", "gtfs_report.py", "performance.py",
-                                          "gtfs.json", "shapes.json", "schedule.json.gz",
-                                          "vehicle_catalog.json", "requirements.txt")]
-        files.extend((HERE / "web").iterdir())
-        with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as package:
-            for file in files:
-                package.write(file, file.relative_to(HERE))
-            if vendor:
-                deps = Path(vendor)
-                for file in deps.rglob("*"):
-                    relative = file.relative_to(deps)
-                    if file.is_file() and "__pycache__" not in relative.parts and relative.parts[0] != "bin":
-                        package.write(file, Path("vendor") / relative)
+        build_package(bundle, Path(vendor) if vendor else None)
         if vendor:
-            token = az("account", "get-access-token", "--query", "accessToken", output="tsv")
-            request = Request(f"https://{WEB}.scm.azurewebsites.net/api/zip/site/wwwroot/",
-                              data=bundle.read_bytes(), method="PUT",
-                              headers={"Authorization": "Bearer " + token, "Content-Type": "application/zip"})
-            with urlopen(request, timeout=90) as response:
-                print("Pacchetto precompilato caricato:", response.status, flush=True)
-            az("webapp", "restart", "-g", RG, "-n", WEB, output="none")
+            publish_prebuilt(bundle, WEB, RG, AZ)
             return
         process = subprocess.run([AZ, "webapp", "deploy", "-g", RG, "-n", WEB, "--src-path",
                                   str(bundle), "--type", "zip", "--async", "true", "--track-status", "false",
