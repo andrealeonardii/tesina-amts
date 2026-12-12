@@ -4,6 +4,7 @@ body{margin:0;background:var(--paper);color:var(--ink);display:flex;flex-directi
 header{display:flex;align-items:end;justify-content:space-between;gap:16px;padding:24px clamp(18px,4vw,48px) 20px;background:#102e27;color:#fff}
 .eyebrow{font-size:.77rem;letter-spacing:.13em;color:#a6d9c6;font-weight:700;margin:0 0 6px}
 h1{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.05em;margin:0;line-height:1.04}
+.fleet-authors{display:inline-block;font-size:.52em;letter-spacing:.04em;color:#a6d9c6}
 #source{margin:0;font-size:.88rem;color:#c6e4d7;max-width:31ch;text-align:right}
 main{width:100%;display:grid;grid-template-columns: minmax(285px,355px) 1fr;flex:1;min-height:70vh}
 aside{background:white;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
