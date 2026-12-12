@@ -1,0 +1,5 @@
+**
+!dashboard/
+!dashboard/requirements.txt
+!dev/
+!dev/Dockerfile

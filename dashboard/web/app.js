@@ -296,7 +296,7 @@ function accept(data) {
   const date = data.asOf * 1000;
   ui.source.textContent = historical
     ? `${data.synthetic ? "Dati simulati" : "Campione registrato"} · ${new Intl.DateTimeFormat("it-IT", {timeZone:"Europe/Rome"}).format(date)} · ${clock.format(date)}`
-    : `Dati Azure · lettura ${clock.format(date)}`;
+    : `${data.synthetic ? "Dati simulati" : "Dati Azure"} · lettura ${clock.format(date)}`;
   render();
 }
 

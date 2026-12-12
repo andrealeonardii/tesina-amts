@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: amts_dev
+      # Database riservato alla rete di Compose, senza porte pubblicate.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - dev-db:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - ../dashboard/dashboard_view.sql:/docker-entrypoint-initdb.d/10-view.sql:ro
+      - ../dashboard/trip_history.sql:/docker-entrypoint-initdb.d/20-trips.sql:ro
+      - ../dashboard/performance_history.sql:/docker-entrypoint-initdb.d/30-performance.sql:ro
+      - ./fixtures.sql:/docker-entrypoint-initdb.d/40-fixtures.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d amts_dev"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: dev/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AMTS_DEV_PORT:-8766}:8000"
+    volumes:
+      - ../dashboard:/workspace/dashboard:ro
+      - ./dashboard.py:/workspace/dev/dashboard.py:ro
+
+volumes:
+  dev-db:

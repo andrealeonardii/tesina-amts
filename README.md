@@ -27,3 +27,31 @@ python3 -m unittest -v test_collector
 ```
 
 [Wiki](https://github.com/andrealeonardii/tesina-amts/wiki) · [Raccolta e infrastruttura](aci/README.md) · [Dashboard e dati](dashboard/README.md)
+
+## Sviluppo con backend e database di prova
+
+Il profilo `dev` usa Docker Compose, PostgreSQL 16 e la web app Flask con due autobus simulati. Il database resta nella rete dei container e la web app ascolta solo in loopback. Questo ambiente permette di provare UI, API e query SQL con un’identità simulata. I dati e le credenziali Azure restano fuori dall’ambiente di sviluppo.
+
+```bash
+docker compose -f dev/compose.yaml up --build -d
+```
+
+Aprire [la dashboard locale](http://127.0.0.1:8766/). Per aggiornare i fix alla data corrente e provare di nuovo la mappa, eseguire:
+
+```bash
+docker compose -f dev/compose.yaml exec -T db psql -U postgres -d amts_dev -f /docker-entrypoint-initdb.d/40-fixtures.sql
+```
+
+Per provare una modifica a vista o funzioni SQL, applicare il singolo file al database locale. Questo esempio ricarica la vista della mappa dal checkout corrente.
+
+```bash
+docker compose -f dev/compose.yaml exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d amts_dev < dashboard/dashboard_view.sql
+```
+
+I fix di prova non corrispondono a corse GTFS reali, quindi il collaudo mostra il caso di storico GPS presente senza corse confrontabili. Per vedere modifiche Python riavviare il container `dashboard`. I test del collector girano separatamente senza interrogare BusOne.
+
+```bash
+python3 -m unittest discover -s aci -p test_collector.py -v
+```
+
+Il merge su `main` pubblica frontend e backend su App Service. Le modifiche a SQL e al collector si possono provare qui e revisionare in pull request. La loro applicazione in produzione segue la configurazione operativa separata da App Service.
