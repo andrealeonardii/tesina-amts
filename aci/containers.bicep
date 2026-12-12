@@ -10,6 +10,7 @@ param gatewayToken string
 @secure()
 param busoneContact string
 param thingsBoardDnsLabel string = ''
+param collectorRevision string = ''
 
 var sourceFiles = {
   'collector.py': base64(loadTextContent('collector.py'))
@@ -37,6 +38,7 @@ set -eu
 python -c "import ipaddress,urllib.request; print('Egress IPv4:',ipaddress.IPv4Address(urllib.request.urlopen('https://api.ipify.org',timeout=10).read(64).decode().strip()),flush=True)"
 python -m pip install --no-input --no-cache-dir --disable-pip-version-check --only-binary=:all: --target /tmp/bus-libs --require-hashes -r /opt/tesina/requirements.txt
 export PYTHONPATH=/tmp/bus-libs
+printf 'Collector revision: %s\n' "$COLLECTOR_REVISION"
 exec python -u /opt/tesina/collector.py
 '''
 resource cg 'Microsoft.ContainerInstance/containerGroups@2023-05-01' = {
@@ -82,6 +84,7 @@ resource cg 'Microsoft.ContainerInstance/containerGroups@2023-05-01' = {
             { name: 'TB_GATEWAY_TOKEN', secureValue: gatewayToken }
             { name: 'MQTT_HOST', value: '127.0.0.1' }
             { name: 'POLL_SECONDS', value: '10' }
+            { name: 'COLLECTOR_REVISION', value: collectorRevision }
           ]
         }
       }

@@ -1,0 +1,50 @@
+name: Deploy collector AMTS
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verifica oppure pubblica
+        required: true
+        default: validate
+        type: choice
+        options: [validate, apply]
+
+permissions: {}
+
+concurrency:
+  group: amts-production-operations
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'andrealeonardii/tesina-amts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verifica il collector
+        run: python -m unittest discover -s aci -p test_collector.py -v
+      - name: Compila il controllo ThingsBoard
+        working-directory: aci
+        run: javac --release 8 SchemaCheck.java
+      - name: Login federato Azure
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6
+        with:
+          client-id: ${{ vars.AMTS_AZURE_COLLECTOR_CLIENT_ID }}
+          tenant-id: ${{ vars.AMTS_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AMTS_AZURE_SUBSCRIPTION_ID }}
+      - name: Esegui rilascio
+        env:
+          PG_RESOURCE_ID: ${{ vars.AMTS_AZURE_PG_RESOURCE_ID }}
+          MODE: ${{ inputs.mode }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AMTS_AZURE_RESOURCE_GROUP }}
+          CONTAINER_GROUP: ${{ vars.AMTS_AZURE_CONTAINER_GROUP }}
+          VAULT_RESOURCE_ID: ${{ vars.AMTS_AZURE_VAULT_RESOURCE_ID }}
+        run: python ops/production.py collector "$MODE"

@@ -55,3 +55,16 @@ python3 -m unittest discover -s aci -p test_collector.py -v
 ```
 
 Il merge su `main` pubblica frontend e backend su App Service. Le modifiche a SQL e al collector si possono provare qui e revisionare in pull request. La loro applicazione in produzione segue la configurazione operativa separata da App Service.
+
+## Rilasci manuali di database e collector
+
+Dalla scheda **Actions** di GitHub, selezionare il workflow e usare **Run workflow** sul branch `main`.
+
+| Workflow | `validate` | `apply` |
+| --- | --- | --- |
+| **Deploy SQL della dashboard** | Prova in una transazione con rollback i tre file SQL della dashboard su PostgreSQL. | Applica le stesse definizioni in una sola transazione. Il ruolo è proprietario di vista e funzioni della dashboard e può leggere le tabelle di telemetria. |
+| **Deploy collector AMTS** | Compila il template, esegue i test del collector e valida su Azure la configurazione del gruppo HTTPS esistente. | Aggiorna quel gruppo, controlla il suo IPv4 di uscita e verifica il collegamento MQTT della nuova revisione. Il gruppo riavvia brevemente anche ThingsBoard e Caddy. |
+
+Il codice da distribuire deve essere su `main`. Il login in GitHub Actions usa due identità federate distinte. I parametri riservati sono in Azure Key Vault. Il workflow SQL apre una regola PostgreSQL temporanea per il solo IPv4 del job e la rimuove al termine. I deploy manuali vengono eseguiti uno alla volta. Il merge della dashboard continua a usare il workflow App Service.
+
+Per ripristinare il codice del collector o una definizione SQL, riportare su `main` la versione desiderata con un revert e lanciare il workflow dedicato. Le operazioni su tabelle e dati di ThingsBoard richiedono un intervento separato.
