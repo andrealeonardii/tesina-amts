@@ -56,18 +56,35 @@ def segment_path(shape_id, origin, target):
     return [start, end], True
 
 
-def summarize(rows, as_of):
+def trip_plan(gtfs, trip, timestamp_ms):
+    plan = gtfs["trips"].get(trip)
+    inferred = False
+    # Il 16 e il 17 dicembre manca il GTFS 189. Accettiamo solo corse
+    # con linea, sequenze di fermate e orari identici in 188 e 190.
+    if (not plan and trip and trip.startswith("189_") and
+            datetime.fromtimestamp(timestamp_ms/1000, ROME).date().isoformat()
+            in {"2026-12-16", "2026-12-17"}):
+        before = gtfs["trips"].get("188_" + trip[4:])
+        after = gtfs["trips"].get("190_" + trip[4:])
+        if before and after and before[1:] == after[1:]:
+            plan = before
+            inferred = True
+    return plan, inferred
+
+
+def summarize(rows, as_of, estimates=None):
     gtfs = schedule()
     punctuality = defaultdict(list)
     segments = defaultdict(list)
     buses = set()
     trips = 0
+    reconstructed = 0
     latest = None
     for bus, positions in groupby(rows, key=lambda row: row[0]):
         for track in runs(row[1:] for row in positions):
             latest = max(latest or 0, track[-1][0] // 1000)
             trip = track[0][3]
-            plan = gtfs["trips"].get(trip)
+            plan, inferred = trip_plan(gtfs, trip, track[0][0])
             if not plan or len(track) < 3:
                 continue
             service, route, times = plan
@@ -82,8 +99,13 @@ def summarize(rows, as_of):
                 continue
             buses.add(bus)
             trips += 1
+            reconstructed += int(inferred)
             for stop in arrivals:
                 punctuality[route, band(stop["plannedIn"])].append(stop["inDelta"])
+                if estimates is not None:
+                    estimates.append((bus, route, trip, stop["id"],
+                                      datetime.fromtimestamp(stop["plannedIn"], ROME),
+                                      datetime.fromtimestamp(stop["gpsIn"], ROME), stop["inDelta"]))
             for origin, target, slot, planned, observed in observed_segments(stops, track):
                 segments[route, origin, target, slot].append((bus, planned, observed, ROUTES["trips"].get(trip)))
 
@@ -107,5 +129,5 @@ def summarize(rows, as_of):
             "path": path, "approximate": approximate,
         })
     slow_segments.sort(key=lambda segment: (-segment["slow"], -segment["extra"], segment["line"]))
-    return {"asOf": as_of, "latestFix": latest, "buses": len(buses), "trips": trips,
+    return {"asOf": as_of, "reconstructedTrips": reconstructed, "latestFix": latest, "buses": len(buses), "trips": trips,
             "timing": timing, "segments": slow_segments}

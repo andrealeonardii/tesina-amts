@@ -53,3 +53,23 @@ ancora assenti dal 10 dicembre 2026 e registra ogni risultato in
 Per recuperare i giorni mancanti si può avviare manualmente la stessa modalità.
 La modalità `apply` installa lo schema prima del primo calcolo.
 Il giorno corrente e le ultime 24 ore continuano ad aggiornarsi ogni cinque minuti.
+
+### Replay storico e stime per n8n
+
+Aprire **Replay storico** dalla mappa oppure usare `/?replay=2026-12-11&time=12:30`
+(ora italiana). I controlli consentono pausa, riavvio, ricerca per ora e velocità
+1×, 5×, 10×, 30×. Si vedono i punti GPS registrati con identificativo di corsa.
+La posizione cambia al campione successivo e scompare dopo 120 secondi senza dati.
+La traccia si interrompe al cambio di corsa o dopo un intervallo superiore a 90 secondi.
+Il replay esclude segnalazioni e collaudo live. Non scrive su MQTT o ThingsBoard.
+
+La modalità `reports` prepara per ogni giorno concluso anche il JSON gzip della flotta
+e le stime in `amts_llm.arrival_delays`, nella stessa transazione del riepilogo.
+La migrazione presuppone lo schema n8n della tesina e il ruolo bus_llm_reader.
+Per conoscere le date effettive interrogare `amts_llm.delay_days` (giorno,
+primo e ultimo GPS, punti, arrivi). Gli estremi di `delay_coverage` possono
+includere interruzioni. Filtrare `observed_at` nel fuso Europe/Rome.
+Il 16 e 17 dicembre 2026 per le corse 189 senza archivio originale vengono
+usati gli orari 188 solo se linea, sequenze, fermate e orari coincidono con
+la versione 190 e il calendario 188 è valido. Il campo `schedule_reconstructed`
+identifica queste stime. Il limite di abbinamento è ±45 minuti.

@@ -186,6 +186,8 @@ async function load(day = selectedDay) {
       ? dataset.trips + " corse confrontabili · " + dataset.buses + " autobus" + latest
       : dataset.latestFix ? "GPS presenti, nessuna corsa confrontabile con gli orari." + latest
         : "Nessuna posizione GPS con codice corsa per il periodo selezionato.";
+    if (dataset.reconstructedTrips) ui.coverage.textContent +=
+      " · " + dataset.reconstructedTrips + " corse con orari ricostruiti da GTFS 188 e 190 (versione 189 assente)";
     ui.coverage.hidden = false;
     ui.result.hidden = !dataset.trips;
     if (!dataset.trips) return;

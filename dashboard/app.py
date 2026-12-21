@@ -7,7 +7,7 @@ import re
 import threading
 import time
 
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
 import psycopg
 
 from fleet import snapshot
@@ -189,3 +189,27 @@ def collaudo_bus(bus_id):
     except psycopg.Error as error:
         app.logger.warning("Lettura per il collaudo interrotta (%s)", type(error).__name__)
         return jsonify(error="GPS non disponibili"), 503
+
+
+@app.get("/api/replay")
+def replay_days():
+    with connect_readonly() as db:
+        days = db.execute("""
+            SELECT report_day, first_ts, last_ts, fixes FROM public.bus_dashboard_replays
+            ORDER BY report_day DESC
+        """).fetchall()
+    return jsonify([dict(day=d.isoformat(), start=a, end=b, count=c) for d, a, b, c in days])
+
+
+@app.get("/api/replay/<day>")
+def replay_data(day):
+    try:
+        selected = date.fromisoformat(day)
+    except ValueError:
+        abort(404)
+    with connect_readonly() as db:
+        row = db.execute("SELECT payload FROM public.bus_dashboard_replays WHERE report_day=%s",
+                         (selected,)).fetchone()
+    if not row:
+        abort(404)
+    return Response(bytes(row[0]), mimetype="application/json", headers={"Content-Encoding": "gzip"})

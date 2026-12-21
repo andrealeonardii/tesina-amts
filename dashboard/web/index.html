@@ -14,8 +14,21 @@
 <body>
   <header>
     <div><p class="eyebrow">CATANIA · TRASPORTO PUBBLICO</p><h1>Flotta AMTS <span class="fleet-authors">ALÌ-LEONARDI</span></h1></div>
-    <div class="header-links"><p id="source" role="status">Caricamento posizioni…</p><a href="/collaudo">Collaudo automatico</a><a href="/prestazioni">Puntualità e rallentamenti</a></div>
+    <div class="header-links"><p id="source" role="status">Caricamento posizioni…</p><a id="mode" href="/?replay">Replay storico</a><a href="/collaudo">Collaudo automatico</a><a href="/prestazioni">Puntualità e rallentamenti</a></div>
   </header>
+  <section id="replay" hidden aria-label="Riproduzione storica">
+    <strong>Replay storico · GPS reali</strong>
+    <select id="days" aria-label="Giorno del replay" disabled></select>
+    <input id="hour" type="time" step="1" aria-label="Ora italiana" disabled>
+    <button id="restart" type="button" disabled>Riavvia</button>
+    <button id="play" type="button" disabled>Riproduci</button>
+    <select id="speed" aria-label="Velocità">
+      <option value="1">1×</option><option value="5">5×</option>
+      <option value="10" selected>10×</option><option value="30">30×</option>
+    </select>
+    <input type="range" id="timeline" aria-label="Posizione nella giornata" disabled>
+    <span id="interval" role="status"></span>
+  </section>
   <main>
     <aside aria-label="Elenco autobus">
       <div class="controls">

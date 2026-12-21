@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 
 from gtfs_report import ROME
 from performance import summarize
+from replay import store_day
 
 FIRST_DAY = date(2026, 12, 10)
 
@@ -30,7 +31,9 @@ def prepare_reports(db):
             rows = db.execute(
                 "SELECT * FROM public.bus_dashboard_performance_fixes(%s::date)", (day,)
             ).fetchall()
-            summary = summarize(rows, int(time.time()))
+            estimates = []
+            summary = summarize(rows, int(time.time()), estimates)
+            store_day(db, day, rows, estimates)
             summary["day"] = day.isoformat()
             db.execute("""
                 INSERT INTO public.bus_dashboard_daily_reports (report_day, summary)

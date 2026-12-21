@@ -50,3 +50,23 @@ CREATE TABLE IF NOT EXISTS public.bus_dashboard_daily_reports (
 );
 REVOKE ALL ON public.bus_dashboard_daily_reports FROM PUBLIC;
 GRANT SELECT ON public.bus_dashboard_daily_reports TO bus_dashboard_reader;
+
+-- Una giornata compressa per la mappa, mai pubblicata sul canale MQTT.
+CREATE TABLE IF NOT EXISTS public.bus_dashboard_replays (
+    report_day date PRIMARY KEY,
+    first_ts bigint NOT NULL, last_ts bigint NOT NULL,
+    fixes integer NOT NULL CHECK (fixes > 0),
+    arrivals integer NOT NULL,
+    payload bytea NOT NULL
+);
+REVOKE ALL ON public.bus_dashboard_replays FROM PUBLIC;
+GRANT SELECT ON public.bus_dashboard_replays TO bus_dashboard_reader;
+ALTER TABLE amts_llm.arrival_delays ADD COLUMN IF NOT EXISTS schedule_reconstructed boolean
+    GENERATED ALWAYS AS (left(trip_id, 4) = '189_' AND
+      (observed_at AT TIME ZONE 'Europe/Rome')::date IN (DATE '2026-12-16',DATE '2026-12-17')) STORED;
+CREATE INDEX IF NOT EXISTS arrival_delays_observed_idx ON amts_llm.arrival_delays (observed_at);
+CREATE OR REPLACE VIEW amts_llm.delay_days AS
+    SELECT report_day, to_timestamp(first_ts) AS first_gps,
+           to_timestamp(last_ts) AS last_gps, fixes, arrivals
+    FROM public.bus_dashboard_replays;
+GRANT SELECT ON amts_llm.delay_days TO bus_llm_reader;

@@ -24,10 +24,12 @@ const lineOrder = new Intl.Collator("it", {numeric: true});
 const clock = new Intl.DateTimeFormat("it-IT", {
   hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Rome",
 });
-let map, layer, dataset, selected, framed = false;
+let map, layer, dataset, selected, redrawReplay, framed = false;
 let displayed = [];
 let routeData, routeRequest = 0, routeStatus = "";
-let historical = location.protocol === "file:" || new URLSearchParams(location.search).has("sample");
+const params = new URLSearchParams(location.search);
+const replay = params.has("replay") && location.protocol !== "file:";
+let historical = replay || location.protocol === "file:" || new URLSearchParams(location.search).has("sample");
 if (window.L) {
   map = L.map(ui.map).setView([37.512, 15.084], 13);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -75,7 +77,8 @@ function choose(id) {
   selected = id;
   routeData = undefined;
   routeStatus = "";
-  render();
+  if (redrawReplay) redrawReplay();
+  else render();
   const bus = displayed.find(b => b.id === id);
   if (map && bus) map.setView(bus.position, Math.max(map.getZoom(), 15));
   if (!historical) updateJourney(true);
@@ -94,7 +97,7 @@ function drawJourney(bus) {
   const data = routeData;
   if (!data) {
     if (map && bus.trail.length > 1) L.polyline(bus.trail, {color: "#146340", weight: 4}).addTo(layer);
-    ui.detail.append(node("p", historical ? "Traccia GPS del campione" : routeStatus));
+    ui.detail.append(node("p", replay ? "Traccia GPS della corsa fino all’orario selezionato" : historical ? "Traccia GPS del campione" : routeStatus));
     return;
   }
   if (data.count) {
@@ -295,7 +298,7 @@ function accept(data) {
   ui.line.value = line;
   const date = data.asOf * 1000;
   ui.source.textContent = historical
-    ? `${data.synthetic ? "Dati simulati" : "Campione registrato"} · ${new Intl.DateTimeFormat("it-IT", {timeZone:"Europe/Rome"}).format(date)} · ${clock.format(date)}`
+    ? `${data.synthetic ? "Dati simulati" : "Replay storico"} · ${new Intl.DateTimeFormat("it-IT", {timeZone:"Europe/Rome"}).format(date)} · ${clock.format(date)}`
     : `${data.synthetic ? "Dati simulati" : "Dati Azure"} · lettura ${clock.format(date)}`;
   render();
 }
@@ -330,6 +333,152 @@ ui.reset.onclick = () => {
   ui.search.focus();
 };
 ui.fit.onclick = fitMap;
-if (historical && window.FLEET_SAMPLE) accept(window.FLEET_SAMPLE);
+if (replay) startReplay();
+else if (historical && window.FLEET_SAMPLE) accept(window.FLEET_SAMPLE);
 else if (historical) ui.source.textContent = "Campione registrato non disponibile";
 else refresh();
+
+async function startReplay() {
+  const panel = document.getElementById("replay");
+  const mode = document.getElementById("mode");
+  mode.href = "/";
+  mode.textContent = "Torna alla diretta";
+  panel.hidden = false;
+  ui.alert.hidden = document.querySelector('label[for="alert"]').hidden = true;
+  const [days, hour, play, restart, speed, timeline, interval] =
+    ["days", "hour", "play", "restart", "speed", "timeline", "interval"].map(id => document.getElementById(id));
+  let archive, day, cursor, timer, lastTick, serial = 0, origin, instants;
+  const timeLabel = ts => clock.format(ts * 1000);
+  const localSeconds = value => {
+    const [h,m,s=0] = value.split(":").map(Number);
+    return h * 3600 + m * 60 + s;
+  };
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+    play.textContent = "Riproduci";
+  }
+  // Primo rilevamento successivo all'istante selezionato.
+  function upper(points, ts) {
+    let a = 0, b = points.length;
+    while (a < b) {
+      const m = (a + b) >>> 1;
+      if (points[m][0] <= ts) a = m + 1;
+      else b = m;
+    }
+    return a;
+  }
+  function draw(ts) {
+    cursor = Math.max(day.start, Math.min(day.end, ts));
+    const now = Math.floor(cursor);
+    timeline.value = now;
+    if (document.activeElement !== hour) hour.value = timeLabel(now);
+    const buses = [];
+    for (const [id, points] of Object.entries(archive.tracks)) {
+      const i = upper(points, now) - 1;
+      if (i < 0 || now - points[i][0] > 120) continue;
+      const [stamp, lat, lon, trip, route, state, stop, note] = points[i];
+      const [line, service] = archive.routes[route];
+      const trail = [];
+      if (selected === id) {
+        for (let j=i; j>=0 && points[j][3] === trip && points[j][4] === route; j--) {
+          if (j < i && points[j+1][0] - points[j][0] > 90) break;
+          trail.push(points[j].slice(1,3));
+        }
+        trail.reverse();
+      }
+      buses.push({id, ts:stamp, position:[lat,lon], line, service, state, stop, trail,
+        vehicle:archive.vehicles[id], evidence:note || (stop
+          ? "Posizioni GPS stabili vicino alla fermata" : "Movimento o sosta non determinabili")});
+    }
+    accept({asOf: now, buses});
+    interval.textContent = timeLabel(day.start) + " – " + timeLabel(day.end);
+    if (!buses.length) {
+      const next = instants[upper(instants, now)];
+      interval.textContent = next ? "Prossimo GPS alle " + timeLabel(next[0]) : "Nessun punto GPS";
+      if (timer && next) cursor = next[0];
+    }
+    if (cursor >= day.end && now >= day.end) pause();
+  }
+  redrawReplay = () => draw(cursor);
+  function run() {
+    pause();
+    if (cursor >= day.end) draw(day.start);
+    lastTick = performance.now();
+    play.textContent = "Pausa";
+    timer = setInterval(() => {
+      const tick = performance.now();
+      draw(cursor + Math.min(1, (tick - lastTick)/1000) * Number(speed.value));
+      lastTick = tick;
+    }, 500);
+  }
+  play.onclick = () => timer ? pause() : run();
+  restart.onclick = () => { pause(); draw(origin); };
+  timeline.oninput = () => { pause(); draw(Number(timeline.value)); };
+  function fromHour(value) {
+    const target = day.start + localSeconds(value) - localSeconds(timeLabel(day.start));
+    // Compensa un eventuale cambio di ora legale avvenuto durante la giornata.
+    return target + localSeconds(value) - localSeconds(timeLabel(target));
+  }
+  hour.onfocus = pause;
+  hour.onblur = () => { if (day && cursor) hour.value = timeLabel(cursor); };
+  hour.onchange = () => {
+    if (!hour.value) return;
+    pause();
+    draw(fromHour(hour.value));
+    hour.value = timeLabel(cursor);
+    origin = cursor;
+  };
+  async function get(url) {
+    const res = await fetch(url, {signal: AbortSignal.timeout(45000)});
+    if (!res.ok) throw new Error();
+    return res.json();
+  }
+  async function loadDay(list, initial) {
+    const current = ++serial;
+    pause();
+    day = list.find(item => item.day === days.value);
+    for (const el of [timeline,hour,play,restart]) el.disabled = true;
+    selected = dataset = routeData = undefined;
+    framed = false;
+    displayed = [];
+    ui.buses.replaceChildren();
+    ui.count.textContent = "";
+    ui.detail.hidden = true;
+    layer?.clearLayers();
+    ui.source.textContent = "Caricamento GPS storici…";
+    interval.textContent = "";
+    try {
+      const data = await get("/api/replay/" + day.day);
+      if (current !== serial) return;
+      archive = data;
+      instants = [...new Set(Object.values(data.tracks).flatMap(points => points.map(p => p[0])))]
+        .sort((a,b) => a-b).map(t => [t]);
+      timeline.min = day.start;
+      timeline.max = day.end;
+      const requested = initial && params.get("time");
+      const target = fromHour(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(requested) ? requested : "12:30");
+      origin = target >= day.start && target < day.end ? target : instants[Math.floor(instants.length * 0.75)][0];
+      if (!requested) origin = instants[Math.max(0,upper(instants,origin)-1)][0];
+      const busId = initial && params.get("bus");
+      if (busId && Object.hasOwn(archive.tracks, busId)) ui.search.value = busId;
+      draw(origin);
+      if (busId && displayed.some(bus => bus.id === busId)) choose(busId);
+      for (const el of [timeline,hour,play,restart]) el.disabled = false;
+      map?.invalidateSize();
+    } catch {
+      if (current === serial) ui.source.textContent = "Replay non disponibile · cambia data o ricarica la pagina";
+    }
+  }
+  try {
+    const list = await get("/api/replay");
+    if (!list.length) throw new Error();
+    for (const item of list) days.add(new Option(item.day.split("-").reverse().join("/"),item.day));
+    if (list.some(item => item.day === params.get("replay"))) days.value = params.get("replay");
+    days.disabled = false;
+    days.onchange = () => loadDay(list,false);
+    await loadDay(list,true);
+  } catch {
+    ui.source.textContent = "Archivio GPS non disponibile";
+  }
+}
