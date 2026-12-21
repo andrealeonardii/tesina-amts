@@ -6,25 +6,33 @@
     "man1265": ["AMTS · affidamento 1265/24, bombole metano MAN", "https://www.amts.ct.it/gare#:~:text=B28536FC5D"],
     "citymood701": ["AMTS · affidamento 701, bombole metano Citymood", "https://www.amts.ct.it/gare#:~:text=Z9E3A2B146"],
     "metano949": ["AMTS · affidamento 949/23, bombole metano Scania e BredaMenarini", "https://www.amts.ct.it/gare#:~:text=Z793D0E28A"],
-    "scania1540": ["AMTS · affidamento 1540, Scania matricola 4406", "https://www.amts.ct.it/gare#:~:text=B6C446B170"]
+    "scania1540": ["AMTS · affidamento 1540, Scania matricola 4406", "https://www.amts.ct.it/gare#:~:text=B6C446B170"],
+    "man2019": ["MAN · otto Lion’s City CNG consegnati a Catania", "https://press.mantruckandbus.com/italy/man-lions-city-cng-per-il-trasporto-pubblico-della-citta-di-catania/"],
+    "phototrans": ["Phototrans · registro flotta AMTS", "https://phototrans.net/24%2C1748%2C0%2CAzienda_Metropolitana_Trasporti_e_Sosta_Catania_S_p_A_.html"],
+    "fotobus": ["Fotobus · matricole e modelli AMTS", "https://fotobus.msk.ru/nophotos.php?did=22420&lang=en"],
+    "kbus": ["Autobusweb · consegna dei dieci K-Bus a Catania", "https://www.autobusweb.com/troiani-consegna-kbus-catania-tremonia-taormina/"]
   },
   "series": [
-    {"from": 1831, "to": 1849, "model": "BMC Neocity 8,5 m", "fuel": "Gasolio", "refs": ["parco", "bmc"]},
-    {"from": 2020, "to": 2023, "model": "Iveco Daily C50", "refs": ["parco"]},
-    {"from": 2401, "to": 2409, "model": "MAN Lion’s City 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "man1265"]},
-    {"from": 2410, "to": 2417, "model": "MAN Lion’s City 12 m", "refs": ["parco"]},
-    {"from": 2801, "to": 2887, "model": "Karsan e-ATAK 8 m", "fuel": "Elettrico", "refs": ["parco", "elettrici"]},
-    {"from": 3401, "to": 3404, "model": "BredaMenarini Avancity 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "metano949"]},
-    {"from": 3410, "to": 3451, "model": "IIA Citymood 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "citymood701"]},
-    {"from": 4201, "to": 4250, "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "refs": ["parco", "elettrici"]},
-    {"from": 4406, "to": 4406, "brand": "Scania", "fuel": "Metano (CNG)", "refs": ["metano949", "scania1540"]},
-    {"from": 4801, "to": 4810, "model": "Solaris Urbino 18 Electric", "fuel": "Elettrico", "refs": ["parco"]}
+    {"from": 1831, "to": 1849, "model": "BMC Neocity 8,5 m", "fuel": "Gasolio", "refs": ["parco", "bmc"], "confidence": "confirmed"},
+    {"from": 2020, "to": 2023, "model": "Iveco Daily C50", "refs": ["parco"], "confidence": "unverified"},
+    {"from": 2401, "to": 2409, "model": "MAN Lion’s City 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "man1265"], "confidence": "confirmed"},
+    {"from": 2410, "to": 2417, "model": "MAN Lion’s City 12 m", "refs": ["parco", "man2019", "phototrans"], "confidence": "secondary", "fuel": "Metano (CNG)", "note": "MAN conferma il lotto a metano. Phototrans collega le matricole al lotto."},
+    {"from": 2801, "to": 2887, "model": "Karsan e-ATAK 8 m", "fuel": "Elettrico", "refs": ["parco", "elettrici"], "confidence": "confirmed"},
+    {"from": 3401, "to": 3404, "model": "BredaMenarini Avancity 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "metano949"], "confidence": "confirmed"},
+    {"from": 3410, "to": 3451, "model": "IIA Citymood 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "citymood701"], "confidence": "confirmed"},
+    {"from": 4201, "to": 4250, "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "refs": ["parco", "elettrici"], "confidence": "confirmed"},
+    {"from": 4401, "to": 4405, "brand": "Scania", "model": "Scania Citywide 12 m", "fuel": "Metano (CNG)", "confidence": "confirmed", "refs": ["metano949", "phototrans"], "note": "Bombole a metano documentate da AMTS. Modello da Phototrans."},
+    {"from": 4406, "to": 4406, "brand": "Scania", "fuel": "Metano (CNG)", "refs": ["metano949", "scania1540"], "confidence": "confirmed"},
+    {"from": 4801, "to": 4810, "model": "Solaris Urbino 18 Electric", "fuel": "Elettrico", "refs": ["parco"], "confidence": "confirmed"}
   ],
   "exceptions": {
-    "4201": {"conflict": true, "refs": ["parco"]},
-    "4202": {"conflict": true, "refs": ["parco"]},
-    "4204": {"conflict": true, "refs": ["parco"]},
-    "4205": {"conflict": true, "refs": ["parco"]},
-    "4206": {"conflict": true, "refs": ["parco"]}
+    "4201": {"conflict": true, "refs": ["parco"], "confidence": "unverified"},
+    "4202": {"conflict": true, "refs": ["parco"], "confidence": "unverified"},
+    "4204": {"conflict": true, "refs": ["parco", "fotobus", "elettrici"], "confidence": "secondary", "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "note": "Il capitolato riporta anche Scania. La matricola è associata a Solaris elettrico nel registro Fotobus."},
+    "4205": {"conflict": true, "refs": ["parco"], "confidence": "unverified"},
+    "4206": {"conflict": true, "refs": ["parco", "fotobus", "elettrici"], "confidence": "secondary", "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "note": "Il capitolato riporta anche Scania. La matricola è associata a Solaris elettrico nel registro Fotobus."},
+    "2034": {"model": "K-Bus E-Solar City XL", "fuel": "Elettrico", "confidence": "secondary", "refs": ["fotobus", "kbus"], "note": "La corrispondenza tra matricola e modello proviene da Fotobus."},
+    "2036": {"model": "K-Bus E-Solar City XL", "fuel": "Elettrico", "confidence": "secondary", "refs": ["fotobus", "kbus"], "note": "La corrispondenza tra matricola e modello proviene da Fotobus."},
+    "2033": {"confidence": "unverified", "hypothesis": "K-Bus E-Solar City XL · elettrico", "note": "Ipotesi per analogia di serie. La consegna del lotto non conferma questa matricola. Escluso dalle stime.", "refs": ["kbus"]}
   }
 }

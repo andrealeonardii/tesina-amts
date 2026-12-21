@@ -83,3 +83,13 @@ La pagina autenticata `/mobilita` legge `/api/mobilita?day=AAAA-MM-GG` per il gi
 - **Elettrificazione** considera la distanza giornaliera di ogni matricola con alimentazione documentata, esclude i conflitti e ordina i mezzi termici per CO₂ allo scarico stimata. La quota selezionata è arrotondata al mezzo più vicino. I fattori in g/km di CO₂, CO, NOx e PM provengono dalla [tabella 1 VTT-CR-00544-19](https://cris.vtt.fi/ws/portalfiles/portal/26400446/City_bus_performance_evaluation.pdf), ciclo Braunschweig Euro VI a due assi. Sono parametri di scenario, senza emissioni a monte o da usura. Le classi Euro e i consumi effettivi non sono verificati.
 
 Per i test eseguire `python -m unittest -v test_mobility test_replay` nella cartella dashboard.
+
+### Catalogo e attendibilità
+
+In `/mobilita?period=all#ambiente` i chilometri giornalieri sono sommati per matricola. Lo scenario seleziona i mezzi una sola volta sull’intero periodo, quindi i benefici non sono la somma di graduatorie giornaliere diverse. Per ogni mezzo la scheda riporta le fonti e il livello di attendibilità dell’alimentazione.
+
+- `confirmed` indica documentazione ufficiale per matricola o serie.
+- `secondary` indica identificazioni supportate da registri specializzati. Per 4204 e 4206 resta segnalato il conflitto del capitolato. Queste identificazioni sono incluse per impostazione iniziale. Il filtro “Solo confermate” le esclude.
+- `unverified` indica dati insufficienti. Il 2033 conserva l’ipotesi K-Bus elettrico in un campo separato. Alimentazione e modello effettivi restano nulli e il veicolo non entra nelle emissioni.
+
+Dopo una modifica di vehicle_catalog.json, il migratore può eseguire `refresh_catalog.refresh(db)` per la verifica e `refresh_catalog.refresh(db, apply=True)` per scrivere in transazione catalogo n8n, metadati dei replay e aggregati ambientali. Usare una connessione psycopg dedicata. L’operazione verifica i punti e le distanze e lascia intatte le serie temporali. Il catalogo SQL espone anche confidence, hypothesis, source_note e source_conflict.
