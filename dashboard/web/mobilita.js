@@ -6,7 +6,7 @@ const clock = ts => new Date(ts*1000).toLocaleTimeString("it-IT",{hour:"2-digit"
 const order = (a,b) => a.localeCompare(b,"it",{numeric:true});
 const span = () => el("band").value.split("-").map(Number);
 const selected = line => !el("line").value || el("line").value === line;
-const sections = ["tempi","copertura","ambiente"];
+const sections = ["tempi","copertura","ambiente","emissioni"];
 let data, map, layer, serial=0;
 function node(tag,text) {
   const x = document.createElement(tag);
@@ -132,7 +132,49 @@ function renderMap() {
 }
 // VTT-CR-00544-19, tabella 1. g/km allo scarico per CO2, CO, NOx e PM.
 const factors=new Map([["Gasolio",[1117,.14,.10,.017]],["Metano (CNG)",[1068,.53,.09,.025]],["Elettrico",[0,0,0,0]]]);
+let gridMap, overlay;
+function renderGrid() {
+  const [a,b]=span(), index=Number(el("species").value), unit=index?"g":"kg";
+  const cells=new Map();
+  let total=0;
+  for (const [hour,y,x,...values] of data.grid||[]) {
+    if (hour<a || hour>=b) continue;
+    const key=y+","+x, value=values[index]/(index?1:1000);
+    cells.set(key,(cells.get(key)||0)+value);
+    total+=value;
+  }
+  el("gridTitle").textContent=cells.size ? fmt(total,3)+" "+unit+" · "+cells.size+" celle con emissioni" : "Nessuna percorrenza termica nella fascia";
+  el("gridLegend").replaceChildren();
+  if (!window.L) {el("gridMap").textContent="Cartografia non disponibile.";return;}
+  if (!gridMap) {
+    gridMap=L.map("gridMap",{preferCanvas:true}).setView([37.51,15.08],12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(gridMap);
+    overlay=L.featureGroup().addTo(gridMap);
+  }
+  gridMap.invalidateSize();overlay.clearLayers();
+  if (!cells.size) return;
+  const max=Math.max(...cells.values()), cuts=[0,.05,.15,.35,.65].map(x=>x*max);
+  const palette=["#feeb9d","#fec44f","#fb8d35","#da4023","#88132f"];
+  for (const [key,value] of cells) {
+    const [y,x]=key.split(",").map(Number);
+    const color=palette[cuts.filter(c=>value>=c).length-1];
+    L.rectangle([[y*.0045,x*.00567],[(y+1)*.0045,(x+1)*.00567]],
+      {color:"#ffffff",weight:.6,fillColor:color,fillOpacity:.75})
+      .bindTooltip(fmt(value,4)+" "+unit).addTo(overlay);
+  }
+  gridMap.fitBounds(overlay.getBounds(),{padding:[10,10],maxZoom:14});
+  cuts.forEach((v,i)=>{
+    const label=node("span"),swatch=node("i");
+    swatch.style.background=palette[i];
+    label.append(swatch,"≥ "+fmt(v,4)+" "+unit);
+    el("gridLegend").append(label);
+  });
+}
 function scenario(fleet,share) {
+  const env=el("period").value==="all"?data.historyEnvironment:data.environment;
+  const dynamic=el("method").value==="speed";
+  const fixed=[0,0,0,0], varying=[0,0,0,0];
+  let low=0, high=0, thermalKm=0, seconds=0, dwell=0;
   const groups=new Map(), candidates=[], baseline=[0,0,0,0], saved=[0,0,0,0];
   let km=0, known=0;
   for (const [bus,fuel,distance] of fleet) {
@@ -144,13 +186,32 @@ function scenario(fleet,share) {
     if (!factor) continue;
     known+=distance;
     if (!factor[0]) continue;
-    const emissions=factor.map((n,i)=>{const grams=n*distance;baseline[i]+=grams;return grams;});
-    candidates.push({bus,fuel,distance,emissions});
+    const v=env[bus];
+    thermalKm+=distance;low+=v[4];high+=v[5];seconds+=v[7];dwell+=v[8];
+    const emissions=factor.map((n,i)=>{
+      fixed[i]+=n*distance;
+      varying[i]+=v[i];
+      const grams=dynamic?v[i]:n*distance;
+      baseline[i]+=grams;
+      return grams;
+    });
+    candidates.push({bus,fuel,distance,emissions,centre:dynamic?v[6]:v[9]*factor[2]});
   }
-  candidates.sort((a,b)=>b.emissions[0]-a.emissions[0]||order(a.bus,b.bus));
-  const chosen=candidates.slice(0,Math.round(candidates.length*share/100));
+  const score=(v,key)=>key==="centre"?v.centre:key==="mix"?
+    [0,2,3].reduce((n,i)=>n+v.emissions[i]/(baseline[i]||1),0):v.emissions[key];
+  const choose=key=>[...candidates].sort((a,b)=>score(b,key)-score(a,key)||b.emissions[0]-a.emissions[0]||order(a.bus,b.bus))
+    .slice(0,Math.round(candidates.length*share/100));
+  const chosen=choose(el("strategy").value);
   for (const v of chosen) v.emissions.forEach((g,i)=>saved[i]+=g);
-  return {groups,candidates,chosen,baseline,saved,km,known};
+  el("comparison").replaceChildren();
+  for (const option of el("strategy").options) {
+    const list=choose(option.value);
+    const sum=i=>list.reduce((n,v)=>n+v.emissions[i],0);
+    row("comparison",[option.text,fmt(sum(0)/1000),fmt(sum(2)),fmt(sum(3),2),fmt(list.reduce((n,v)=>n+v.centre,0))]);
+  }
+  el("speedSummary").textContent=thermalKm && seconds ?
+    "Termici inclusi · "+fmt(thermalKm*3600/seconds)+" km/h medi · "+fmt(100*dwell/seconds)+"% del tempo senza spostamento GPS significativo · "+fmt(100*low/thermalKm)+"% dei km sotto 10 km/h e "+fmt(100*high/thermalKm)+"% sopra 70 km/h." : "Nessun tratto termico disponibile.";
+  return {fixed,varying,groups,candidates,chosen,baseline,saved,km,known};
 }
 const levels={confirmed:"Confermato",secondary:"Fonti secondarie",unverified:"Da verificare"};
 function fleetForPeriod() {
@@ -183,7 +244,7 @@ function renderCatalog() {
     const badge=node("span",levels[level]);
     badge.className="confidence "+level;
     row("catalogRows",[button(bus,()=>showSources(bus,info)),info.model||info.brand||"Da verificare",
-      fuel||"Da verificare",badge,days||1,fmt(km)]);
+      fuel||"Da verificare",badge,info.euro?"Euro "+info.euro+" · "+info.euroBasis:fuel==="Elettrico"?"Non applicabile":"Ignota",days||1,fmt(km)]);
   }
   if (!el("catalogRows").children.length) row("catalogRows",["Nessun risultato"]);
   el("confidenceSummary").textContent=fleet.length+" mezzi unici nel periodo · "+counts.confirmed+" confermati · "+counts.secondary+" da fonti secondarie · "+counts.unverified+" da verificare";
@@ -192,9 +253,19 @@ function renderEnvironment() {
   const share=Number(el("share").value);
   const all=el("period").value==="all";
   const strict=el("reliability").value==="confirmed";
-  const fleet=fleetForPeriod().map(([bus,fuel,km])=>
-    [bus,strict && data.catalog[bus]?.confidence!=="confirmed" ? null : fuel,km]);
-  const {groups,candidates,chosen,baseline,saved,km,known}=scenario(fleet,share);
+  const source=fleetForPeriod();
+  const thermal=source.filter(([,fuel])=>factors.get(fuel)?.[0]);
+  const attributed=thermal.filter(([bus])=>data.catalog[bus]?.euro==="VI");
+  const distance=list=>list.reduce((sum,v)=>sum+v[2],0);
+  el("euroSummary").textContent=thermal.length?
+    "Prima dei filtri · Euro VI attribuita a "+attributed.length+" su "+thermal.length+" termici ("+fmt(100*attributed.length/thermal.length)+"% dei mezzi, "+fmt(100*distance(attributed)/distance(thermal))+"% dei km termici). Classe ignota per "+(thermal.length-attributed.length)+". Le fonti riguardano serie, lotti o gamme. Nessuna verifica sul singolo libretto.":"Nessun termico osservato.";
+  const fleet=source.map(([bus,fuel,km])=>{
+    const info=data.catalog[bus]||{};
+    const excluded=(strict && info.confidence!=="confirmed") ||
+      (el("euroFilter").value==="series" && fuel!=="Elettrico" && info.euro!=="VI");
+    return [bus,excluded?null:fuel,km];
+  });
+  const {fixed,varying,groups,candidates,chosen,baseline,saved,km,known}=scenario(fleet,share);
   const period=all ? dateLabel(data.days.at(-1))+" – "+dateLabel(data.days[0])+" · "+data.days.length+" giorni con GPS" : dateLabel(data.day);
   el("day").disabled=all;
   if (all) el("status").textContent="Intero storico · "+period+" · Ogni matricola è conteggiata una sola volta. Le percorrenze includono giornate parziali.";
@@ -206,7 +277,7 @@ function renderEnvironment() {
   for (const id of ["pollutants","fuels","chosen"]) el(id).replaceChildren();
   ["CO₂ (kg)","CO (g)","NOx (g)","PM (g)"].forEach((label,i)=>{
     const amount=x=>fmt(x/(i?1:1000),2);
-    row("pollutants",[label,amount(baseline[i]),amount(Math.max(0,baseline[i]-saved[i])),amount(saved[i]),baseline[i]?fmt(100*saved[i]/baseline[i])+"%":"—"]);
+    row("pollutants",[label,amount(fixed[i]),amount(varying[i]),amount(baseline[i]),amount(Math.max(0,baseline[i]-saved[i])),amount(saved[i]),baseline[i]?fmt(100*saved[i]/baseline[i])+"%":"—"]);
   });
   for (const [key,[count,m]] of groups) row("fuels",[key,count,fmt(m)]);
   for (const v of chosen) row("chosen",[v.bus,v.fuel,fmt(v.distance),fmt(v.emissions[0]/1000)]);
@@ -221,9 +292,11 @@ function render() {
     else a.removeAttribute("aria-current");
   }
   el("filters").hidden=tab==="ambiente";
-  el("bandLabel").textContent=tab==="tempi"?"Ora GPS":"Partenza GTFS";
+  el("line").parentElement.hidden=tab==="emissioni";
+  el("bandLabel").textContent=tab!=="copertura"?"Ora GPS":"Partenza GTFS";
   el("day").disabled=false;
   el("status").textContent=data.dayStatus;
+  if (tab==="emissioni") renderGrid();
   if (tab==="tempi") renderPace();
   if (tab==="copertura") renderMap();
   if (tab==="ambiente") {renderEnvironment();renderCatalog();}
@@ -272,7 +345,8 @@ function updateLocation() {
   history.replaceState(null,"","?"+query+location.hash);
 }
 el("period").onchange=()=>{updateLocation();render();};
-el("reliability").onchange=renderEnvironment;
+el("species").onchange=renderGrid;
+for (const id of ["reliability","strategy","method","euroFilter"]) el(id).onchange=renderEnvironment;
 el("lookup").oninput=renderCatalog;
 el("level").onchange=renderCatalog;
 el("share").oninput=renderEnvironment;

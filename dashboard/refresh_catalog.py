@@ -16,7 +16,7 @@ def refresh(db, apply=False):
         v = vehicle_details(num)
         entries.append(("AMTS-"+num, v.get("model"), v.get("brand"), v.get("fuel"),
                         v.get("conflict",False), [url for _,url in v["sources"]],
-                        v["confidence"], v.get("hypothesis"), v.get("note")))
+                        v["confidence"], v.get("hypothesis"), v.get("note"), v.get("euro"), v.get("euroBasis")))
     with db.transaction():
         days = db.execute("""SELECT r.report_day, r.fixes, m.metrics->'vehicles'
             FROM public.bus_dashboard_replays r LEFT JOIN public.bus_dashboard_mobility m USING(report_day)
@@ -53,11 +53,13 @@ def refresh(db, apply=False):
         db.execute("""ALTER TABLE amts_llm.vehicle_catalog
             ADD COLUMN IF NOT EXISTS confidence text,
             ADD COLUMN IF NOT EXISTS hypothesis text,
+            ADD COLUMN IF NOT EXISTS euro_class text, ADD COLUMN IF NOT EXISTS euro_basis text,
             ADD COLUMN IF NOT EXISTS source_note text""")
         with db.cursor() as cur:
             cur.executemany("""INSERT INTO amts_llm.vehicle_catalog
-                (name,model,brand,fuel,source_conflict,source_urls,confidence,hypothesis,source_note)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                (name,model,brand,fuel,source_conflict,source_urls,confidence,hypothesis,source_note,euro_class,euro_basis)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT(name) DO UPDATE SET model=excluded.model,brand=excluded.brand,
                 fuel=excluded.fuel,source_conflict=excluded.source_conflict,source_urls=excluded.source_urls,
-                confidence=excluded.confidence,hypothesis=excluded.hypothesis,source_note=excluded.source_note""", entries)
+                confidence=excluded.confidence,hypothesis=excluded.hypothesis,source_note=excluded.source_note,
+                euro_class=excluded.euro_class,euro_basis=excluded.euro_basis""", entries)

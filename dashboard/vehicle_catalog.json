@@ -1,5 +1,8 @@
 {
   "sources": {
+    "euroBmc": ["AMTS · requisito Euro VI per 19 autobus a gasolio", "https://www.amts.ct.it/bandi/Capitolato_tecnico_lotto_1_1ivll5jg93.pdf#page=69"],
+    "euroMan": ["AMTS · requisito Euro VI per 8 autobus a metano", "https://www.amts.ct.it/bandi/Capitolato_tecnico_Lotto_2.pdf#page=22"],
+    "euroCity": ["Menarini · gamma Citymood Euro 6 a gas", "https://menarinispa.it/storia/"],
     "parco": ["Capitolato AMTS · composizione del parco TPL", "https://www.amts.ct.it/bandi/Capitolato_Tecnico.pdf#page=3"],
     "elettrici": ["AMTS · flotta elettrica Solaris e Karsan", "https://www.amts.ct.it/il-comune-di-catania-presenta-la-nuova-flotta-elettrica-di-amts"],
     "bmc": ["AMTS · capitolato manutenzione BMC, matricole e gasolio", "https://www.amts.ct.it/bandi/Capitolato_Gara_Manutenzione_BMC_Full_Service.pdf#page=4"],
@@ -13,13 +16,13 @@
     "kbus": ["Autobusweb · consegna dei dieci K-Bus a Catania", "https://www.autobusweb.com/troiani-consegna-kbus-catania-tremonia-taormina/"]
   },
   "series": [
-    {"from": 1831, "to": 1849, "model": "BMC Neocity 8,5 m", "fuel": "Gasolio", "refs": ["parco", "bmc"], "confidence": "confirmed"},
+    {"from": 1831, "to": 1849, "model": "BMC Neocity 8,5 m", "fuel": "Gasolio", "euro": "VI", "euroBasis": "Capitolato di lotto", "refs": ["euroBmc", "parco", "bmc"], "confidence": "confirmed"},
     {"from": 2020, "to": 2023, "model": "Iveco Daily C50", "refs": ["parco"], "confidence": "unverified"},
     {"from": 2401, "to": 2409, "model": "MAN Lion’s City 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "man1265"], "confidence": "confirmed"},
-    {"from": 2410, "to": 2417, "model": "MAN Lion’s City 12 m", "refs": ["parco", "man2019", "phototrans"], "confidence": "secondary", "fuel": "Metano (CNG)", "note": "MAN conferma il lotto a metano. Phototrans collega le matricole al lotto."},
+    {"from": 2410, "to": 2417, "model": "MAN Lion’s City 12 m", "euro": "VI", "euroBasis": "Registro di serie e capitolato", "refs": ["euroMan", "parco", "man2019", "phototrans"], "confidence": "secondary", "fuel": "Metano (CNG)", "note": "MAN conferma il lotto a metano. Phototrans collega le matricole al lotto."},
     {"from": 2801, "to": 2887, "model": "Karsan e-ATAK 8 m", "fuel": "Elettrico", "refs": ["parco", "elettrici"], "confidence": "confirmed"},
     {"from": 3401, "to": 3404, "model": "BredaMenarini Avancity 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "metano949"], "confidence": "confirmed"},
-    {"from": 3410, "to": 3451, "model": "IIA Citymood 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "citymood701"], "confidence": "confirmed"},
+    {"from": 3410, "to": 3451, "model": "IIA Citymood 12 m", "fuel": "Metano (CNG)", "euro": "VI", "euroBasis": "Gamma del costruttore", "refs": ["euroCity", "parco", "citymood701"], "confidence": "confirmed"},
     {"from": 4201, "to": 4250, "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "refs": ["parco", "elettrici"], "confidence": "confirmed"},
     {"from": 4401, "to": 4405, "brand": "Scania", "model": "Scania Citywide 12 m", "fuel": "Metano (CNG)", "confidence": "confirmed", "refs": ["metano949", "phototrans"], "note": "Bombole a metano documentate da AMTS. Modello da Phototrans."},
     {"from": 4406, "to": 4406, "brand": "Scania", "fuel": "Metano (CNG)", "refs": ["metano949", "scania1540"], "confidence": "confirmed"},

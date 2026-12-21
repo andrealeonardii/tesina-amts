@@ -52,3 +52,9 @@ summary{font-weight:bold;cursor:pointer;color:#145641}
 #evidence{padding:14px;margin-bottom:12px;background:#edf5f1;border-left:3px solid #247956}
 #evidence a{display:block;margin:7px 0}
 #catalogRows td:nth-child(2){text-align:left}
+#gridMap{height:clamp(340px,56vh,660px);border-radius:10px;background:#e6eeeb}
+#gridLegend{display:flex;gap:14px;flex-wrap:wrap;font-size:.86rem;margin:14px 0}
+#gridLegend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.controls-row>div{max-width:100%}
+.controls-row select{max-width:100%}
+@media(max-width:650px){#ambiente .controls-row>div{flex:1 1 100%}#ambiente select{width:100%}}

@@ -240,11 +240,18 @@ def mobility_api():
                 CROSS JOIN LATERAL jsonb_array_elements(metrics->'vehicles') AS v
                 GROUP BY 1 ORDER BY 1
             """).fetchall()
+            history_env = {}
+            for (env,) in db.execute("SELECT metrics->'environment' FROM public.bus_dashboard_mobility"):
+                for bus, values in (env or {}).items():
+                    previous = history_env.setdefault(bus, [0]*len(values))
+                    history_env[bus] = [a+b for a,b in zip(previous,values)]
             # Una settimana civile fino al giorno scelto, con eventuali lacune.
             rows = db.execute("""
-                SELECT report_day, metrics::text FROM public.bus_dashboard_mobility
+                SELECT report_day, (CASE WHEN report_day=%s::date THEN metrics
+                    ELSE metrics - 'grid' - 'environment' - 'paths' - 'vehicles' END)::text
+                FROM public.bus_dashboard_mobility
                 WHERE report_day BETWEEN %s::date - 6 AND %s::date ORDER BY report_day
-            """, (selected, selected)).fetchall()
+            """, (selected, selected, selected)).fetchall()
     except psycopg.Error as error:
         app.logger.warning("Mobilità non disponibile (%s)", type(error).__name__)
         return jsonify(error="Indicatori non disponibili"), 503
@@ -254,6 +261,7 @@ def mobility_api():
         data["week"][day.isoformat()] = {"pace": item["pace"], "first": item["first"], "last": item["last"]}
         if day.isoformat() == selected:
             data.update(item)
+    data["historyEnvironment"] = history_env
     data["historyFleet"] = [[bus, scenario_fuel(bus), km, n] for bus, km, n in totals]
     data["catalog"] = {bus: vehicle_details(bus) for bus, _, _ in totals}
     data["shapes"] = {key: ROUTES["shapes"][key] for key in {r[1] for r in data["paths"]}
