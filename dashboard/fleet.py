@@ -37,7 +37,7 @@ def vehicle_details(bus_id):
         entry = next((row for row in CATALOG["series"] if row["from"] <= number <= row["to"]), None)
     if entry is None:
         return None
-    return {**{field: entry[field] for field in ("model", "brand", "fuel", "conflict", "confidence", "hypothesis", "note") if field in entry},
+    return {**{field: entry[field] for field in ("model", "brand", "fuel", "conflict", "confidence", "hypothesis", "note", "euro", "euroBasis") if field in entry},
             "sources": [CATALOG["sources"][ref] for ref in entry["refs"]]}
 
 

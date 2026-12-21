@@ -56,3 +56,38 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("K-Bus",vehicle_details("2033")["hypothesis"])
         self.assertIsNone(scenario_fuel("2033"))
         self.assertIsNone(scenario_fuel("9999"))
+
+
+class EmissionTest(unittest.TestCase):
+    def test_interpolation_and_limits(self):
+        from emissions import factors
+        self.assertAlmostEqual(factors("Gasolio",15)[2],2.1)
+        self.assertEqual(factors("Gasolio",0),factors("Gasolio",10))
+        self.assertEqual(factors("Metano (CNG)",80),factors("Metano (CNG)",70))
+
+    def test_stop_and_grid(self):
+        from emissions import Estimate, grid
+        a,b = [0,37.5025,15.0872],[30,37.5035,15.0872]
+        cells = grid()
+        bus = Estimate("Gasolio",cells)
+        bus.add(a,b,30,400)
+        bus.add(b,b,30,0)
+        bus.flush()
+        self.assertEqual(bus.seconds,60)
+        self.assertEqual(bus.dwell,30)
+        self.assertAlmostEqual(bus.centre_km,.4)
+        self.assertAlmostEqual(bus.total[3],.4*.017)
+        self.assertGreater(bus.total[2],.4*1.19)
+        for i in range(4):
+            self.assertAlmostEqual(sum(v[i] for v in cells.values()),bus.total[i])
+        bus.add(b,b,60,0)
+        bus.flush()
+        self.assertEqual(bus.dwell,30)
+
+    def test_euro_is_independent_of_fuel(self):
+        from fleet import vehicle_details
+        for bus in ("1846","2410","3410"):
+            self.assertEqual(vehicle_details(bus)["euro"],"VI")
+            self.assertTrue(vehicle_details(bus)["euroBasis"])
+        for bus in ("2033","2402","3403","4401","2802"):
+            self.assertNotIn("euro",vehicle_details(bus))
