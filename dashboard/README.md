@@ -43,3 +43,13 @@ Il workflow **Deploy dashboard Azure** prepara la dashboard con Python 3.12 e pu
 In **Settings → Secrets and variables → Actions → Variables** si configurano gli identificativi non riservati `AMTS_AZURE_CLIENT_ID`, `AMTS_AZURE_TENANT_ID`, `AMTS_AZURE_SUBSCRIPTION_ID`, `AMTS_AZURE_WEBAPP_NAME` e `AMTS_AZURE_RESOURCE_GROUP`. La federazione Azure usa il subject immutabile `repo:andrealeonardii@163638837/tesina-amts@1493700445:ref:refs/heads/main`, che include gli ID pubblici del proprietario e del repository. Il workflow pubblica il pacchetto della web app. Collector, database e impostazioni di accesso restano gestiti separatamente.
 
 Il deploy è visibile dalla scheda **Actions**. Al termine il workflow verifica su App Service il marcatore con il commit pubblicato.
+
+### Riepiloghi giornalieri
+
+Il workflow GitHub Actions **Deploy SQL della dashboard** esegue la modalità
+`reports` alle 00:17 e alle 04:17 UTC. Calcola i giorni conclusi in Europe/Rome
+ancora assenti dal 10 dicembre 2026 e registra ogni risultato in
+`public.bus_dashboard_daily_reports`, comprese le giornate senza corse confrontabili.
+Per recuperare i giorni mancanti si può avviare manualmente la stessa modalità.
+La modalità `apply` installa lo schema prima del primo calcolo.
+Il giorno corrente e le ultime 24 ore continuano ad aggiornarsi ogni cinque minuti.

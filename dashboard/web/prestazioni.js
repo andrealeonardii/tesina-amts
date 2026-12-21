@@ -97,6 +97,7 @@ const romeDay = new Intl.DateTimeFormat("sv-SE", {
 });
 let selectedDay = "";
 let pending, refreshTimer;
+const reports = new Map();
 
 function moveDay(offset) {
   const day = new Date((selectedDay || romeDay.format(new Date())) + "T00:00:00Z");
@@ -125,13 +126,27 @@ async function load(day = selectedDay) {
   ui.next.disabled = ui.day.value >= today;
   ui.live.setAttribute("aria-pressed", String(!day));
   const label = day ? day.split("-").reverse().join("/") : "ultime 24 ore";
-  if (!dataset) ui.status.textContent = "Analisi in corso · " + label;
+  if (!dataset) ui.status.textContent = "Caricamento · " + label;
+  let waiting = false;
   try {
-    const url = "/api/prestazioni" + (day ? "?day=" + day : "");
-    const response = await fetch(url, {cache: "no-store", signal: controller.signal});
-    if (!response.ok) throw new Error("Storico non disponibile");
-    const result = await response.json();
-    if (pending !== controller || (result.day || "") !== day) return;
+    let result = reports.get(day);
+    if (!result) {
+      const url = "/api/prestazioni" + (day ? "?day=" + day : "");
+      const response = await fetch(url, {cache: "no-store", signal: controller.signal});
+      if (!response.ok) throw new Error("Storico non disponibile");
+      result = await response.json();
+      if (pending !== controller) return;
+      if ((result.day || "") !== day) throw new Error("Giorno inatteso");
+      if (result.pending) {
+        waiting = true;
+        ui.status.textContent = label + " · Riepilogo in attesa di elaborazione.";
+        return;
+      }
+      if (day && day < today) {
+        reports.set(day, result);
+        if (reports.size > 14) reports.delete(reports.keys().next().value);
+      }
+    }
     dataset = result;
     const range = dataset.asOf * 1000;
     const period = day
@@ -168,7 +183,7 @@ async function load(day = selectedDay) {
       : " · Storico GPS non disponibile. Riprova.");
   } finally {
     clearTimeout(timeout);
-    if (pending === controller && (!day || day === today)) {
+    if (pending === controller && (waiting || !day || day === today)) {
       refreshTimer = setTimeout(() => load(), 300000);
     }
   }

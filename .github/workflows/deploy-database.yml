@@ -1,14 +1,17 @@
 name: Deploy SQL della dashboard
 
 on:
+  schedule:
+    # UTC, dopo la mezzanotte italiana. La seconda esecuzione recupera eventuali giorni mancanti.
+    - cron: "17 0,4 * * *"
   workflow_dispatch:
     inputs:
       mode:
-        description: Verifica oppure pubblica
+        description: Verifica, pubblica o prepara i riepiloghi mancanti
         required: true
         default: validate
         type: choice
-        options: [validate, apply]
+        options: [validate, apply, reports]
 
 permissions: {}
 
@@ -45,6 +48,6 @@ jobs:
       - name: Esegui rilascio
         env:
           PG_RESOURCE_ID: ${{ vars.AMTS_AZURE_PG_RESOURCE_ID }}
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ github.event_name == 'schedule' && 'reports' || inputs.mode }}
           VAULT_NAME: ${{ vars.AMTS_AZURE_VAULT_NAME }}
         run: python ops/production.py database "$MODE"

@@ -80,6 +80,21 @@ def performance():
         if selected != day.isoformat() or day > today:
             abort(400)
 
+    # Le giornate concluse non devono attendere il calcolo della finestra mobile.
+    if day and day < today:
+        try:
+            with connect_readonly() as db:
+                row = db.execute(
+                    "SELECT summary FROM public.bus_dashboard_daily_reports WHERE report_day = %s",
+                    (day,),
+                ).fetchone()
+        except psycopg.Error as error:
+            app.logger.warning("Riepilogo non disponibile (%s)", type(error).__name__)
+            return jsonify(error="Storico di rete non disponibile"), 503
+        if row:
+            return jsonify(row[0])
+        return jsonify(day=selected, pending=True), 202
+
     with performance_lock:
         cached_day = performance_cache.get(day)
         if cached_day and time.monotonic() - cached_day[0] < 300:

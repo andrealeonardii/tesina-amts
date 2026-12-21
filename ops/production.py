@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.request import urlopen
@@ -78,6 +79,11 @@ def apply_database(mode):
                     raise RuntimeError("Connessione del migratore PostgreSQL non disponibile") from error
                 time.sleep(5)
         with connection:
+            if mode == "reports":
+                sys.path.insert(0, str(ROOT / "dashboard"))
+                from daily_reports import prepare_reports
+                prepare_reports(connection)
+                return
             connection.execute("SET LOCAL lock_timeout = '4s'")
             connection.execute("SET LOCAL statement_timeout = '30s'")
             if not connection.execute("SELECT pg_try_advisory_xact_lock(20895479)").fetchone()[0]:
@@ -157,8 +163,10 @@ def apply_collector(mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("component", choices=("database", "collector"))
-    parser.add_argument("mode", choices=("validate", "apply"))
+    parser.add_argument("mode", choices=("validate", "apply", "reports"))
     args = parser.parse_args()
+    if args.mode == "reports" and args.component != "database":
+        parser.error("I riepiloghi richiedono il database")
     action = apply_database if args.component == "database" else apply_collector
     action(args.mode)
 

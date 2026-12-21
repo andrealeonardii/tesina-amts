@@ -41,3 +41,12 @@ $$;
 
 REVOKE ALL ON FUNCTION public.bus_dashboard_performance_fixes() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.bus_dashboard_performance_fixes() TO bus_dashboard_reader;
+
+CREATE TABLE IF NOT EXISTS public.bus_dashboard_daily_reports (
+    report_day date PRIMARY KEY,
+    summary jsonb NOT NULL,
+    generated_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (summary->>'day' = to_char(report_day, 'YYYY-MM-DD'))
+);
+REVOKE ALL ON public.bus_dashboard_daily_reports FROM PUBLIC;
+GRANT SELECT ON public.bus_dashboard_daily_reports TO bus_dashboard_reader;
