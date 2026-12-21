@@ -1,6 +1,6 @@
 "use strict";
 
-const ui = Object.fromEntries(["status", "coverage", "line", "band", "result", "timing",
+const ui = Object.fromEntries(["prev", "next", "day", "live", "status", "coverage", "line", "band", "result", "timing",
   "map", "segments", "segments-summary"].map(id => [id, document.getElementById("performance-" + id)]));
 const clock = new Intl.DateTimeFormat("it-IT", {
   day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome",
@@ -92,17 +92,61 @@ function render() {
   }
 }
 
-async function load() {
+const romeDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
+});
+let selectedDay = "";
+let pending, refreshTimer;
+
+function moveDay(offset) {
+  const day = new Date((selectedDay || romeDay.format(new Date())) + "T00:00:00Z");
+  day.setUTCDate(day.getUTCDate() + offset);
+  load(day.toISOString().slice(0, 10));
+}
+
+async function load(day = selectedDay) {
+  const today = romeDay.format(new Date());
+  if (day && (day > today || day < ui.day.min)) return;
+  clearTimeout(refreshTimer);
+  pending?.abort();
+  const controller = new AbortController();
+  pending = controller;
+  const timeout = setTimeout(() => controller.abort(), 45000);
+  if (day !== selectedDay) {
+    dataset = null;
+    ui.result.hidden = true;
+    ui.coverage.hidden = true;
+    ui.line.disabled = ui.band.disabled = true;
+  }
+  selectedDay = day;
+  ui.day.max = today;
+  ui.day.value = day || today;
+  ui.prev.disabled = ui.day.value <= ui.day.min;
+  ui.next.disabled = ui.day.value >= today;
+  ui.live.setAttribute("aria-pressed", String(!day));
+  const label = day ? day.split("-").reverse().join("/") : "ultime 24 ore";
+  if (!dataset) ui.status.textContent = "Analisi in corso · " + label;
   try {
-    const response = await fetch("/api/prestazioni", {cache: "no-store", signal: AbortSignal.timeout(45000)});
+    const url = "/api/prestazioni" + (day ? "?day=" + day : "");
+    const response = await fetch(url, {cache: "no-store", signal: controller.signal});
     if (!response.ok) throw new Error("Storico non disponibile");
-    dataset = await response.json();
+    const result = await response.json();
+    if (pending !== controller || (result.day || "") !== day) return;
+    dataset = result;
     const range = dataset.asOf * 1000;
-    ui.status.textContent = `${clock.format(range - 86400000)} – ${clock.format(range)} · ultime 24 ore analizzate`;
-    const latest = dataset.latestFix ? ` · Ultimo GPS con corsa ${clock.format(dataset.latestFix * 1000)}` : "";
-    ui.coverage.textContent = `${dataset.trips} corse confrontabili · ${dataset.buses} autobus${latest}`;
+    const period = day
+      ? label + (day === today ? " · fino alle " + clock.format(range).slice(-5) : " · giornata intera")
+      : clock.format(range - 86400000) + " – " + clock.format(range) + " · ultime 24 ore";
+    ui.status.textContent = period + (dataset.stale ? " · ultimo riepilogo salvato" : "");
+    const latest = dataset.latestFix ? " · Ultimo GPS con corsa " + clock.format(dataset.latestFix * 1000) : "";
+    ui.coverage.textContent = dataset.trips
+      ? dataset.trips + " corse confrontabili · " + dataset.buses + " autobus" + latest
+      : dataset.latestFix ? "GPS presenti, nessuna corsa confrontabile con gli orari." + latest
+        : "Nessuna posizione GPS con codice corsa per il periodo selezionato.";
     ui.coverage.hidden = false;
-    ui.result.hidden = false;
+    ui.result.hidden = !dataset.trips;
+    if (!dataset.trips) return;
+    map?.invalidateSize();
     if (!map && window.L) {
       map = L.map(ui.map).setView([37.512, 15.084], 12);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -118,12 +162,24 @@ async function load() {
     options(ui.band, bands.map(hour => [hour, slotLabel(hour)]));
     render();
   } catch {
-    ui.status.textContent = dataset
-      ? "Aggiornamento non disponibile · ultimo riepilogo caricato"
-      : "Storico GPS non disponibile.";
+    if (pending !== controller) return;
+    ui.status.textContent = label + (dataset
+      ? " · Aggiornamento non disponibile, ultimo riepilogo caricato"
+      : " · Storico GPS non disponibile. Riprova.");
+  } finally {
+    clearTimeout(timeout);
+    if (pending === controller && (!day || day === today)) {
+      refreshTimer = setTimeout(() => load(), 300000);
+    }
   }
-  setTimeout(load, 300000);
 }
 
+ui.prev.onclick = () => moveDay(-1);
+ui.next.onclick = () => moveDay(1);
+ui.live.onclick = () => load("");
+ui.day.onchange = () => {
+  if (ui.day.validity.valid && ui.day.value) load(ui.day.value);
+  else ui.day.value = selectedDay || romeDay.format(new Date());
+};
 ui.line.onchange = ui.band.onchange = render;
 load();

@@ -15,6 +15,12 @@
     <nav class="header-links" aria-label="Dashboard"><a href="/">Mappa autobus</a><a href="/collaudo">Collaudo per autobus</a></nav>
   </header>
   <section class="report-page performance-page" aria-label="Prestazioni della rete">
+    <nav class="date-navigation" aria-label="Periodo di analisi">
+      <button type="button" id="performance-prev" aria-label="Giorno precedente" title="Giorno precedente">←</button>
+      <input type="date" id="performance-day" aria-label="Seleziona giorno" min="2026-12-10">
+      <button type="button" id="performance-next" aria-label="Giorno successivo" title="Giorno successivo" disabled>→</button>
+      <button type="button" id="performance-live" aria-pressed="true">Ultime 24 ore</button>
+    </nav>
     <div class="performance-controls">
       <div>
         <p id="performance-status" role="status">Analisi delle ultime 24 ore di GPS…</p>

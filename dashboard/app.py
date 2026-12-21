@@ -1,4 +1,6 @@
 """Dashboard AMTS su Azure App Service con autenticazione Microsoft Entra."""
+from collections import OrderedDict
+from datetime import date, datetime
 from pathlib import Path
 import os
 import re
@@ -10,7 +12,7 @@ import psycopg
 
 from fleet import snapshot
 from history import journey
-from gtfs_report import report
+from gtfs_report import ROME, report
 from performance import summarize
 
 WEB = Path(__file__).with_name("web")
@@ -19,8 +21,7 @@ lock = threading.Lock()
 last_read = 0.0
 cached = None
 performance_lock = threading.Lock()
-performance_cache = None
-performance_read = 0.0
+performance_cache = OrderedDict()
 
 
 def connect_readonly():
@@ -68,20 +69,41 @@ def prestazioni():
 
 @app.get("/api/prestazioni")
 def performance():
-    global performance_cache, performance_read
+    today = datetime.now(ROME).date()
+    selected = request.args.get("day")
+    day = None
+    if selected is not None:
+        try:
+            day = date.fromisoformat(selected)
+        except ValueError:
+            abort(400)
+        if selected != day.isoformat() or day > today:
+            abort(400)
+
     with performance_lock:
-        if time.monotonic() - performance_read >= 300 or not performance_read:
-            try:
-                with connect_readonly() as db:
-                    as_of = int(time.time())
-                    rows = db.execute("SELECT * FROM public.bus_dashboard_performance_fixes()").fetchall()
-                performance_cache = summarize(rows, as_of)
-            except psycopg.Error as error:
-                app.logger.warning("Storico di rete non disponibile (%s)", type(error).__name__)
-            performance_read = time.monotonic()
-        if performance_cache is None:
+        cached_day = performance_cache.get(day)
+        if cached_day and time.monotonic() - cached_day[0] < 300:
+            performance_cache.move_to_end(day)
+            return jsonify(cached_day[1])
+        try:
+            with connect_readonly() as db:
+                db.execute("SET LOCAL statement_timeout = '22s'")
+                as_of = int(time.time())
+                rows = db.execute(
+                    "SELECT * FROM public.bus_dashboard_performance_fixes(%s::date)", (day,)
+                ).fetchall()
+        except psycopg.Error as error:
+            app.logger.warning("Storico di rete non disponibile (%s)", type(error).__name__)
+            if cached_day:
+                return jsonify(**cached_day[1], stale=True)
             return jsonify(error="Storico di rete non disponibile"), 503
-        return jsonify(performance_cache)
+        summary = summarize(rows, as_of)
+        summary["day"] = selected
+        performance_cache[day] = (time.monotonic(), summary)
+        performance_cache.move_to_end(day)
+        if len(performance_cache) > 10:
+            performance_cache.popitem(last=False)
+        return jsonify(summary)
 
 
 @app.get("/api/fleet")

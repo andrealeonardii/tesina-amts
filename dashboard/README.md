@@ -1,6 +1,6 @@
 # Dashboard della flotta AMTS
 
-La mappa mostra i bus con posizione disponibile, con ricerca, filtri per linea, servizio, stato e alimentazione e segnalazioni attive. Il pulsante **i** apre il collaudo del mezzo. La pagina **Puntualità e rallentamenti** aggrega i passaggi delle ultime 24 ore per linea e fascia oraria.
+La mappa mostra i bus con posizione disponibile, con ricerca, filtri per linea, servizio, stato e alimentazione e segnalazioni attive. Il pulsante **i** apre il collaudo del mezzo. La pagina **Puntualità e rallentamenti** aggrega i passaggi per linea e fascia oraria. Le frecce e il calendario selezionano una giornata nel fuso Europe/Rome. Il pulsante **Ultime 24 ore** ripristina la finestra mobile.
 
 ## File principali
 
