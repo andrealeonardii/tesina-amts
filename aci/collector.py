@@ -1,4 +1,5 @@
 """BusOne AMTS → ThingsBoard MQTT. La data di ricezione non sostituisce il fix GPS."""
+from ipaddress import IPv4Address
 import json
 import logging
 import math
@@ -69,8 +70,25 @@ def read_feed(contact):
     return json.loads(raw)
 
 
+def report_egress():
+    """Give the external watchdog a fresh IP even while MQTT is unreachable."""
+    while True:
+        try:
+            addresses = set()
+            for url in ("https://api.ipify.org", "https://checkip.amazonaws.com"):
+                with urlopen(url, timeout=8) as response:
+                    addresses.add(IPv4Address(response.read(64).decode().strip()))
+            if len(addresses) == 1:
+                address = addresses.pop()
+                if address.is_global:
+                    print("AMTS_EGRESS", int(time.time()), address, flush=True)
+        except (OSError, ValueError):
+            log.warning("Controllo IP in uscita non disponibile")
+        time.sleep(120)
+
+
 def run():
-    from threading import Event
+    from threading import Event, Thread
     import paho.mqtt.client as mqtt
     from urllib.error import HTTPError
 
@@ -80,6 +98,7 @@ def run():
         raise ValueError("Controllare le variabili del collector")
     period = max(5, int(os.getenv("POLL_SECONDS", "10")))
     host = os.getenv("MQTT_HOST", "127.0.0.1")
+    Thread(target=report_egress, daemon=True).start()
     latest = {}
     while True:
         ready, lost = Event(), Event()

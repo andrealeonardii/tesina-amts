@@ -5,4 +5,5 @@ case "$mode" in
   ready) ;;
   *) echo 'Stato dello schema inatteso.' >&2; exit 2 ;;
 esac
+java -Xmx40m -cp /opt/tesina SchemaCheck telemetry &
 exec start-tb-node.sh

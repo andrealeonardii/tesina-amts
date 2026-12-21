@@ -20,6 +20,10 @@ public final class SchemaCheck {
             p.setProperty("password", System.getenv("SPRING_DATASOURCE_PASSWORD"));
             p.setProperty("connectTimeout","6"); p.setProperty("socketTimeout","10");
             String url=System.getenv("SPRING_DATASOURCE_URL");
+            if (args.length == 1 && "telemetry".equals(args[0])) {
+                monitorTelemetry(driver, url, p);
+                return;
+            }
             for (int attempt=1; attempt<=100; ++attempt) {
                 try (Connection db=driver.connect(url,p); Statement s=db.createStatement()) {
                     try (ResultSet rs=s.executeQuery("select case when to_regclass('public.tb_user') is not null then 'existing' when not exists (select from pg_tables where schemaname='public') then 'empty' else 'partial' end")) {
@@ -38,5 +42,29 @@ public final class SchemaCheck {
                 }
             }
         } finally { Files.deleteIfExists(tmp); }
+    }
+
+    private static void monitorTelemetry(Driver driver, String url, Properties props)
+            throws InterruptedException {
+        String sql = "SELECT coalesce(max(t.ts),0) FROM public.ts_kv_latest t "
+            + "JOIN public.device d ON d.id=t.entity_id "
+            + "JOIN public.key_dictionary k ON k.key_id=t.key "
+            + "WHERE d.name LIKE 'AMTS-%' AND k.key='latitude'";
+        while (true) {
+            try (Connection db = driver.connect(url, props)) {
+                db.setReadOnly(true);
+                try (Statement query = db.createStatement()) {
+                    query.setQueryTimeout(5);
+                    try (ResultSet rs = query.executeQuery(sql)) {
+                        rs.next();
+                        System.out.println("AMTS_GPS " + System.currentTimeMillis()/1000
+                            + " " + rs.getLong(1)/1000);
+                    }
+                }
+            } catch (SQLException e) {
+                System.err.println("Controllo GPS non disponibile, SQLSTATE=" + e.getSQLState());
+            }
+            Thread.sleep(120000);
+        }
     }
 }
