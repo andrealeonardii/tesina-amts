@@ -1,0 +1,38 @@
+name: Monitoraggio AMTS
+
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: amts-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: github.repository == 'andrealeonardii/tesina-amts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Login federato Azure
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6
+        with:
+          client-id: ${{ vars.AMTS_AZURE_COLLECTOR_CLIENT_ID }}
+          tenant-id: ${{ vars.AMTS_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AMTS_AZURE_SUBSCRIPTION_ID }}
+      - name: Verifica sorgente, firewall e telemetria
+        env:
+          PG_RESOURCE_ID: ${{ vars.AMTS_AZURE_PG_RESOURCE_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AMTS_AZURE_RESOURCE_GROUP }}
+          CONTAINER_GROUP: ${{ vars.AMTS_AZURE_CONTAINER_GROUP }}
+        run: python ops/monitor.py

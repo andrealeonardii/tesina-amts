@@ -28,3 +28,11 @@ Sono richiesti Azure CLI, un JDK, Python con `psycopg` e `pexpect`, una sottoscr
 - Le credenziali di runtime si forniscono tramite parametri protetti del deployment. Gli script conservano lo stato operativo in una cartella privata fuori da Git. Il firewall PostgreSQL ammette gli indirizzi necessari ai servizi e le eventuali regole di configurazione sono temporanee.
 
 [Feed BusOne AMTS](https://proxy.busone.app/amts/) · [MQTT Gateway di ThingsBoard](https://thingsboard.io/docs/reference/gateway-api/telemetry/)
+
+### Monitoraggio della raccolta
+
+Il workflow **Monitoraggio AMTS** è pianificato ogni 10 minuti su GitHub Actions e può essere avviato manualmente. Il collector registra ogni due minuti un IPv4 pubblico solo se due servizi HTTPS concordano. Il controllo accetta una misura recente e aggiorna esclusivamente la regola singola `egress-tesina-https`. Il container ThingsBoard legge ogni due minuti il timestamp più recente della latitudine AMTS in PostgreSQL.
+
+Con GPS fermo da oltre 10 minuti il controllo confronta il feed BusOne con le corse attese. Se il servizio è fuori orario e il feed è vuoto, conserva lo stato. Un errore MQTT o l’assenza della sonda del database indica un problema interno. Il ritorno di dati recenti chiude l’interruzione.
+
+Le transizioni sono registrate come distribuzioni ARM incrementali senza risorse, con nome `amts-busone-fermo`, `amts-raccolta-ferma`, `amts-verifica-fallita` o `amts-ripristino`. Azure Monitor controlla gli eventi di scrittura riusciti su questi ID e invia le email tramite il gruppo di azioni della tesina. Le esecuzioni ripetute nello stesso stato non creano nuovi eventi. Se il login federato o GitHub Actions sono indisponibili, controllare direttamente il registro del workflow.
