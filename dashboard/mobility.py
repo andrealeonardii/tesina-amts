@@ -5,6 +5,7 @@ from itertools import groupby
 import gzip
 import json
 
+from optimization import profiles
 from emissions import CURVES, Estimate, grid
 from fleet import vehicle_details, LABELS, distance, scenario_fuel, STOPS
 from gtfs_report import ROME, schedule
@@ -97,7 +98,7 @@ def calculate(day, tracks):
         pair = routes[LABELS.get(route, route), shape, hour, start, end]
         pair[0] += 1
         pair[1] += int(trip in observed)
-    return dict(environment=environment,
+    return dict(environment=environment, duties=profiles(tracks,segment),
                 grid=[[*key, *(round(x,6) for x in masses)] for key,masses in cells.items()],
                 pace=[[line,h,dt,round(m,1),n] for (line,h),(dt,m,n) in totals.items()],
                 paths=[[*k,*v] for k,v in routes.items()], vehicles=vehicles, skipped=skipped,

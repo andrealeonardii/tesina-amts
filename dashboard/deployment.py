@@ -11,12 +11,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
 APP_FILES = (
-    "app.py", "fleet.py", "history.py", "gtfs_report.py", "performance.py",
+    "app.py", "optimization.py", "fleet.py", "history.py", "gtfs_report.py", "performance.py",
     "gtfs.json", "shapes.json", "schedule.json.gz", "vehicle_catalog.json", "requirements.txt",
 )
 WEB_FILES = (
     "app.js", "collaudo.html", "collaudo.js", "index.html",
-    "mobilita.html", "mobilita.js", "mobilita.css", "prestazioni.html", "prestazioni.js", "sample.js", "style.css",
+    "mobilita.html", "mobilita.js", "optimization.js", "mobilita.css", "prestazioni.html", "prestazioni.js", "sample.js", "style.css",
 )
 
 

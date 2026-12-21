@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/style.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <link rel="stylesheet" href="/mobilita.css">
+  <script defer src="/optimization.js"></script>
   <script defer src="/mobilita.js"></script>
 </head>
 <body>
@@ -17,7 +18,7 @@
 </header>
 <div class="desk">
   <div class="top">
-    <nav id="tabs" aria-label="Analisi"><a href="#tempi">Tempi per km</a><a href="#copertura">Copertura e frequenze</a><a href="#ambiente">Elettrificazione</a><a href="#emissioni">Mappa emissioni</a></nav>
+    <nav id="tabs" aria-label="Analisi"><a href="#tempi">Tempi per km</a><a href="#copertura">Copertura e frequenze</a><a href="#ambiente">Elettrificazione</a><a href="#emissioni">Mappa emissioni</a><a href="#ottimizzazione">Ottimizzazione flotta</a></nav>
     <div><label for="day">Giorno osservato</label><select id="day" disabled></select></div>
   </div>
   <p id="status" role="status">Lettura dello storico GPS…</p>
@@ -41,6 +42,35 @@
       <div id="network" aria-label="Frequenza per variante di percorso"></div><div id="legend"></div>
       <article><h2>Varianti di percorso</h2><p id="mapHint">Seleziona un percorso per inquadrarlo e leggere la frequenza.</p><div class="scroll"><table><thead><tr><th>Linea</th><th>Da → a</th><th>Previste</th><th>Con GPS</th><th>Prev./ora</th><th>GPS/ora</th></tr></thead><tbody id="paths"></tbody></table></div></article>
       <details><summary>Interpretazione della copertura</summary><p>Ogni tracciato rappresenta una variante GTFS. La frequenza media è il numero di partenze nella fascia diviso per le ore della fascia, anche fuori servizio. Sui tratti condivisi le varianti si sovrappongono, senza sommare le frequenze. Una corsa prevista conta una volta se identificata nel replay con almeno due intervalli GPS validi e 300 m rilevati. Il tracciato è programmato, non prova il passaggio a ogni fermata. Un dato assente può dipendere dal feed, da lacune GPS o da identificativi diversi. Le partenze vicine a mezzanotte possono essere osservate solo in parte.</p></details>
+    </section>
+    <section id="ottimizzazione" hidden>
+      <h2>Ottimizzazione della flotta</h2>
+      <p id="optStatus" role="status"></p>
+      <div id="optBody" hidden>
+        <div id="scenarios" aria-label="Scenari sullo storico"></div>
+        <p id="scenarioNote"></p>
+        <div class="scroll"><table><thead><tr><th>Scenario</th><th>CO₂ (kg)</th><th>NOx (g)</th><th>PM (g)</th><th>CO (g)</th><th>CO₂ evitata</th></tr></thead><tbody id="optTotals"></tbody></table></div>
+        <article class="swapPanel">
+          <h2>Mappa degli scambi suggeriti</h2>
+          <p>Seleziona uno scambio e cambia scenario per vedere quale mezzo percorrerebbe ogni linea. I totali sopra riguardano sempre tutto lo storico.</p>
+          <div class="controls-row"><div><label for="mapMode">Scenario in mappa</label><select id="mapMode"><option value="0">Distribuzione attuale</option><option value="1" selected>Riassegnazione</option><option value="2">Elettrificazione</option></select></div><div><label for="swapDay">Giorno dello scambio</label><select id="swapDay"></select></div>
+          <div><label for="swapSelect">Coppia di autobus · CO₂ evitabile</label><select id="swapSelect"></select></div></div>
+          <div id="swapView">
+            <div id="swapMap" aria-label="Tracciati GTFS delle due linee prevalenti"></div>
+            <div><h2 id="swapTitle"></h2><div id="pairInfo"></div><p id="swapGain"></p><p id="swapCaveat"></p></div>
+          </div>
+          <p id="swapEmpty" hidden>Nessuna coppia soddisfa i criteri nella giornata scelta.</p>
+        </article>
+        <details open><summary>Scambi per risparmio di CO₂</summary><p>Le linee indicate sono quelle di partenza dei due mezzi. Seleziona una data nella tabella per aprire lo scambio sulla mappa.</p>
+        <div class="scroll"><table><thead><tr><th>Giorno</th><th>Termico · linea</th><th>Elettrico · linea</th><th>CO₂ evitata (kg)</th><th>NOx evitati (g)</th><th>PM evitato (g)</th></tr></thead><tbody id="swapRows"></tbody></table></div></details>
+        <details><summary>Distribuzione attuale per linea · km osservati</summary><p>Solo mezzi con alimentazione attribuita, inclusi quelli da fonti secondarie.</p>
+        <div class="scroll"><table><thead><tr><th>Linea</th><th>Gasolio</th><th>Metano</th><th>Elettrico</th><th>Quota elettrica</th></tr></thead><tbody id="optLines"></tbody></table></div></details>
+        <details><summary>Metodo e limiti operativi</summary>
+          <p>Confrontiamo giornate di almeno 40 km, con almeno il 70% dei km su una linea e intervalli tra prima e ultima posizione sovrapposti per almeno tre ore. Almeno metà dell’intervallo deve avere dati GPS validi. I due mezzi devono aver percorso almeno 10 km sulla linea dell’altro nello storico. Le coppie sono da 8–8,5 m oppure da 12 m, con alimentazione elettrica confermata.</p>
+          <p>Lo scambio riguarda tutte le percorrenze osservate dei due mezzi nella giornata. Il termico viene simulato sulle velocità e soste dell’altro percorso, con fattori fissi per EEV. Si accettano solo riduzioni nette di CO₂ e NOx. Per ciascun giorno si scelgono in ordine di CO₂ evitata coppie senza mezzi in comune. Il metodo non garantisce il massimo globale.</p>
+          <p>Il massimo giornaliero osservato dell’elettrico deve coprire i km del termico. Potrebbe comprendere ricariche intermedie. Servono verifiche su autonomia, turni, deposito, capienza, pendenze e ricariche. Le soste indicano episodi GPS presso fermate. Le linee sulla mappa sono tracciati GTFS, con possibili varianti. Le giornate parziali possono alterare il confronto. Tutte le stime riguardano lo scarico.</p>
+        </details>
+      </div>
     </section>
     <section id="emissioni" hidden>
       <article><div class="controls-row"><div><label for="species">Emissioni allo scarico</label><select id="species"><option value="0">CO₂ · kg</option><option value="2">NOx · g</option><option value="1">CO · g</option><option value="3">PM · g</option></select></div></div>

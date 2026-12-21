@@ -107,3 +107,35 @@ class EmissionTest(unittest.TestCase):
         for i,rate in enumerate(EEV_CNG):
             self.assertAlmostEqual(result["environment"]["3403"][i],km*rate,places=5)
             self.assertAlmostEqual(sum(cell[3+i] for cell in result["grid"]),km*rate,places=5)
+
+
+class OptimizationTest(unittest.TestCase):
+    def setUp(self):
+        def service(line, km, proxy=None):
+            return dict(km=km,line=line,lines={line:km},start=0,end=15000,
+                        speed=18,stops=5,coverage=.9,shapes=[],proxy=proxy)
+        self.t = service("A",100)
+        self.e = service("B",60,[60000,20,50,1])
+        self.days = [
+            ("2026-12-10",{"1846":self.t,"2801":self.e,"2802":self.e},
+             {"1846":[100000,40,150,1.7]}),
+            ("2026-12-11",{"1846":service("B",20),"2801":service("A",120),
+                          "2802":service("A",115)},{"1846":[20000,8,30,.34]})]
+
+    def test_net_gain_and_no_double_booking(self):
+        from optimization import compare
+        result=compare(self.days)
+        self.assertEqual(len(result["swaps"]),1)
+        self.assertEqual(result["reassigned"][:3],[40000,20,100])
+        self.assertEqual(result["total"][0],120000)
+        self.assertEqual(result["lines"]["A"]["Elettrico"],235)
+
+    def test_screening(self):
+        from optimization import compare
+        self.assertFalse(compare(self.days[:1])["swaps"])
+        for key,bad in [("coverage",.49),("start",5000),("proxy",[80000,10,160,1])]:
+            self.assertFalse(compare([(d,{b:({**p,key:bad} if p is self.e else p)
+                for b,p in group.items()},env) for d,group,env in self.days])["swaps"])
+        self.t["km"]=125
+        self.t["lines"]["A"]=125
+        self.assertFalse(compare(self.days)["swaps"])

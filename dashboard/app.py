@@ -54,7 +54,7 @@ def security_headers(response):
 
 
 @app.get("/")
-@app.get("/<any(app.js,style.css,sample.js,collaudo.js,prestazioni.js,mobilita.js,mobilita.css):asset>")
+@app.get("/<any(app.js,style.css,sample.js,collaudo.js,prestazioni.js,mobilita.js,optimization.js,mobilita.css):asset>")
 def home(asset="index.html"):
     return send_from_directory(WEB, asset)
 
@@ -222,6 +222,26 @@ def mobility():
     return send_from_directory(WEB, "mobilita.html")
 
 
+@app.get("/api/ottimizzazione")
+def optimization_api():
+    from optimization import compare
+    try:
+        with connect_readonly() as db:
+            days = db.execute("""
+                SELECT report_day, metrics->'duties', metrics->'environment'
+                FROM public.bus_dashboard_mobility ORDER BY report_day
+            """).fetchall()
+    except psycopg.Error:
+        return jsonify(error="Storico non disponibile"), 503
+    if any(p is None or e is None for _,p,e in days):
+        return jsonify(error="Preparazione dello storico in corso"), 503
+    raw = json.dumps(compare(days),separators=(",",":"),allow_nan=False).encode()
+    if request.accept_encodings["gzip"]:
+        return Response(gzip.compress(raw,3),mimetype="application/json",
+                        headers={"Content-Encoding":"gzip","Vary":"Accept-Encoding"})
+    return Response(raw,mimetype="application/json")
+
+
 @app.get("/api/mobilita")
 def mobility_api():
     selected = request.args.get("day")
@@ -247,8 +267,8 @@ def mobility_api():
                     history_env[bus] = [a+b for a,b in zip(previous,values)]
             # Una settimana civile fino al giorno scelto, con eventuali lacune.
             rows = db.execute("""
-                SELECT report_day, (CASE WHEN report_day=%s::date THEN metrics
-                    ELSE metrics - 'grid' - 'environment' - 'paths' - 'vehicles' END)::text
+                SELECT report_day, (CASE WHEN report_day=%s::date THEN metrics - 'duties'
+                    ELSE metrics - 'duties' - 'grid' - 'environment' - 'paths' - 'vehicles' END)::text
                 FROM public.bus_dashboard_mobility
                 WHERE report_day BETWEEN %s::date - 6 AND %s::date ORDER BY report_day
             """, (selected, selected, selected)).fetchall()
