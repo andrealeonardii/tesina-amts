@@ -13,6 +13,14 @@ STOPS = GTFS["stops"]
 ROUTE_SERVICES = GTFS.get("route_services", {})
 CATALOG = json.loads(Path(__file__).with_name("vehicle_catalog.json").read_text())
 
+# VTT-CR-00544-19, tabella 1. Prove, CO2, CO, NOx, PM in g/km.
+# Il contachilometri individuale non è disponibile. Pesi per numero di prove.
+EEV_CNG_TESTS = ((6, 1302, 1.25, 2.91, .009),
+                 (2, 1187, 2.53, 2.06, .004),
+                 (3, 1263, 10.52, 6.64, .005))
+EEV_CNG = tuple(sum(row[0]*row[i] for row in EEV_CNG_TESTS) /
+                sum(row[0] for row in EEV_CNG_TESTS) for i in range(1,5))
+
 # OpenStreetMap way 41979236, piazzale della Rimessa 8, semplificato di circa 2 m.
 RIMESSA_8 = (
     (37.4543928, 15.0512562), (37.455053, 15.0516248), (37.4550816, 15.0515618),
@@ -37,7 +45,7 @@ def vehicle_details(bus_id):
         entry = next((row for row in CATALOG["series"] if row["from"] <= number <= row["to"]), None)
     if entry is None:
         return None
-    return {**{field: entry[field] for field in ("model", "brand", "fuel", "conflict", "confidence", "hypothesis", "note", "euro", "euroBasis") if field in entry},
+    return {**{field: entry[field] for field in ("model", "brand", "fuel", "conflict", "confidence", "hypothesis", "note", "euro", "euroBasis", "seriesYear", "engine", "euroConfidence") if field in entry},
             "sources": [CATALOG["sources"][ref] for ref in entry["refs"]]}
 
 

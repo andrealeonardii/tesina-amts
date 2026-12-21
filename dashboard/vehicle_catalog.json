@@ -1,5 +1,11 @@
 {
   "sources": {
+    "man16": ["AMT · capitolato 9 CNG Euro VI", "https://www.amts.ct.it/bandi/CapitolatoTecnico9BusMetano06082015.pdf#page=8"],
+    "man16news": ["Mobilita Catania · nove MAN del 2016", "https://catania.mobilita.org/2016/11/18/amt-dalla-prossima-settimana-migliorera-la-frequenza-di-alcune-linee-ecco-in-dettaglio/"],
+    "scaniaVI": ["Scania · Citywide LF OC09 101", "https://www.tplitalia.it/produttori/Scania/ScaniaCitywideLFitaliano12mCNGEuro6.pdf#page=2"],
+    "scaniaYear": ["Mobilita Catania · consegne Scania", "https://catania.mobilita.org/2016/02/13/amt-tutti-in-servizio-i-nuovi-scania-si-attende-larrivo-di-8-bus-di-seconda-mano/"],
+    "avancity": ["BredaMenarinibus · Avancity+ L CNG EEV", "https://wikibus.blob.core.windows.net/sources2078/Avancity%2BL%20CNG.pdf#page=2"],
+    "eneaEEV": ["ENEA · Avancity+ L CNG", "https://www.ricercasistemaelettrico.enea.it/archivio-documenti.html?catid=158&id=4148%3Aprocedure-di-supporto-alle-decisioni-nei-processi-di-elettrificazione-del-servizio-di-trasporto-pubblico-locale-su-gomma&task=download.send#page=116"],
     "euroBmc": ["AMTS · requisito Euro VI per 19 autobus a gasolio", "https://www.amts.ct.it/bandi/Capitolato_tecnico_lotto_1_1ivll5jg93.pdf#page=69"],
     "euroMan": ["AMTS · requisito Euro VI per 8 autobus a metano", "https://www.amts.ct.it/bandi/Capitolato_tecnico_Lotto_2.pdf#page=22"],
     "euroCity": ["Menarini · gamma Citymood Euro 6 a gas", "https://menarinispa.it/storia/"],
@@ -18,14 +24,14 @@
   "series": [
     {"from": 1831, "to": 1849, "model": "BMC Neocity 8,5 m", "fuel": "Gasolio", "euro": "VI", "euroBasis": "Capitolato di lotto", "refs": ["euroBmc", "parco", "bmc"], "confidence": "confirmed"},
     {"from": 2020, "to": 2023, "model": "Iveco Daily C50", "refs": ["parco"], "confidence": "unverified"},
-    {"from": 2401, "to": 2409, "model": "MAN Lion’s City 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "man1265"], "confidence": "confirmed"},
+    {"from": 2401, "to": 2409, "model": "MAN Lion’s City 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "man1265", "phototrans", "man16", "man16news"], "confidence": "confirmed", "euro": "VI", "euroBasis": "Capitolato e consegna MAN", "seriesYear": "2016", "euroConfidence": "alta"},
     {"from": 2410, "to": 2417, "model": "MAN Lion’s City 12 m", "euro": "VI", "euroBasis": "Registro di serie e capitolato", "refs": ["euroMan", "parco", "man2019", "phototrans"], "confidence": "secondary", "fuel": "Metano (CNG)", "note": "MAN conferma il lotto a metano. Phototrans collega le matricole al lotto."},
     {"from": 2801, "to": 2887, "model": "Karsan e-ATAK 8 m", "fuel": "Elettrico", "refs": ["parco", "elettrici"], "confidence": "confirmed"},
-    {"from": 3401, "to": 3404, "model": "BredaMenarini Avancity 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "metano949"], "confidence": "confirmed"},
+    {"from": 3401, "to": 3404, "model": "BredaMenarinibus Avancity+ L CNG 12 m", "fuel": "Metano (CNG)", "refs": ["parco", "metano949", "phototrans", "avancity", "eneaEEV"], "confidence": "confirmed", "euro": "EEV", "euroBasis": "Scheda modello e registro di serie", "seriesYear": "2014", "engine": "Mercedes M 906 LAG", "euroConfidence": "media", "note": "Motore e classe stimati dal modello. Manca una verifica sul singolo mezzo."},
     {"from": 3410, "to": 3451, "model": "IIA Citymood 12 m", "fuel": "Metano (CNG)", "euro": "VI", "euroBasis": "Gamma del costruttore", "refs": ["euroCity", "parco", "citymood701"], "confidence": "confirmed"},
     {"from": 4201, "to": 4250, "model": "Solaris Urbino 12 Electric", "fuel": "Elettrico", "refs": ["parco", "elettrici"], "confidence": "confirmed"},
-    {"from": 4401, "to": 4405, "brand": "Scania", "model": "Scania Citywide 12 m", "fuel": "Metano (CNG)", "confidence": "confirmed", "refs": ["metano949", "phototrans"], "note": "Bombole a metano documentate da AMTS. Modello da Phototrans."},
-    {"from": 4406, "to": 4406, "brand": "Scania", "fuel": "Metano (CNG)", "refs": ["metano949", "scania1540"], "confidence": "confirmed"},
+    {"from": 4401, "to": 4405, "brand": "Scania", "model": "Scania Citywide LF 12 m", "fuel": "Metano (CNG)", "confidence": "confirmed", "refs": ["metano949", "phototrans", "scaniaVI", "scaniaYear"], "note": "Bombole a metano documentate da AMTS. Modello da Phototrans.", "euro": "VI", "euroBasis": "Registro di serie e scheda motore", "seriesYear": "2015–2016", "engine": "Scania OC09 101", "euroConfidence": "alta"},
+    {"from": 4406, "to": 4406, "brand": "Scania", "fuel": "Metano (CNG)", "refs": ["metano949", "scania1540", "phototrans", "scaniaVI", "scaniaYear"], "confidence": "confirmed", "model": "Scania Citywide LF 12 m", "euro": "VI", "euroBasis": "Registro di serie e scheda motore", "seriesYear": "2015–2016", "engine": "Scania OC09 101", "euroConfidence": "alta"},
     {"from": 4801, "to": 4810, "model": "Solaris Urbino 18 Electric", "fuel": "Elettrico", "refs": ["parco"], "confidence": "confirmed"}
   ],
   "exceptions": {

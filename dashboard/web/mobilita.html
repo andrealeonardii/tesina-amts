@@ -44,7 +44,7 @@
     </section>
     <section id="emissioni" hidden>
       <article><div class="controls-row"><div><label for="species">Emissioni allo scarico</label><select id="species"><option value="0">CO₂ · kg</option><option value="2">NOx · g</option><option value="1">CO · g</option><option value="3">PM · g</option></select></div></div>
-      <h2 id="gridTitle"></h2><p>Flotta osservata prima delle sostituzioni · Tutti i termici, inclusi quelli con classe ipotizzata. Modello a velocità variabile, PM fisso per km.</p>
+      <h2 id="gridTitle"></h2><p>Flotta osservata prima delle sostituzioni · Tutti i termici, inclusi quelli con classe ipotizzata. Curve di velocità per Euro VI, fattori fissi per EEV e PM.</p>
       <div id="gridMap" aria-label="Masse stimate per area"></div><div id="gridLegend"></div>
       <p>Celle di circa 500 × 500 m. Il colore indica la massa emessa stimata nella fascia scelta. Dipende anche dal numero di passaggi. La scala varia con la selezione. Le aree vuote possono essere prive di rilevazioni. La mappa non misura la qualità dell’aria.</p></article>
     </section>
@@ -52,19 +52,19 @@
       <div class="controls-row">
         <div><label for="period">Periodo della simulazione</label><select id="period"><option value="day">Giorno selezionato</option><option value="all">Intero storico</option></select></div>
         <div><label for="reliability">Alimentazioni incluse</label><select id="reliability"><option value="all">Confermate e da fonti secondarie</option><option value="confirmed">Solo confermate</option></select></div>
-        <div><label for="method">Metodo</label><select id="method"><option value="speed">Velocità GPS · studio 2025</option><option value="fixed">Fattori fissi · VTT</option></select></div>
-        <div><label for="euroFilter">Classe dei termici</label><select id="euroFilter"><option value="all">Tutti · VI ipotizzata se ignota</option><option value="series">Solo VI attribuita per serie o gamma</option></select></div>
-        <div><label for="strategy">Priorità di sostituzione</label><select id="strategy"><option value="0">CO₂</option><option value="2">NOx</option><option value="3">Particolato</option><option value="centre">NOx in centro</option><option value="mix">Bilanciata</option></select></div>
+        <div><label for="method">Metodo</label><select id="method"><option value="speed">Velocità GPS · EEV fissi</option><option value="fixed">Fattori fissi · VTT</option></select></div>
+        <div><label for="euroFilter">Classe dei termici</label><select id="euroFilter"><option value="all">Tutti · VI ipotizzata se ignota</option><option value="series">Solo Euro VI attribuita</option><option value="eev">Solo EEV stimata</option></select></div>
+        <div><label for="strategy">Priorità di sostituzione</label><select id="strategy"><option value="0">CO₂</option><option value="2">NOx</option><option value="3">Particolato</option><option value="centre">NOx in centro</option><option value="mix">Bilanciata</option><option value="oldest">Classe più vecchia</option></select></div>
       </div>
       <article><h2>Quanto conosciamo della flotta?</h2><p id="euroSummary"></p><p id="speedSummary"></p></article>
       <article><h2>Quanti autobus termici sostituire?</h2>
       <div class="slider"><input id="share" type="range" min="0" max="100" step="1" value="20" aria-label="Percentuale di mezzi termici da convertire"><output id="percent" for="share"></output></div>
       <div id="presets"></div><p id="scope"></p></article>
       <div class="metrics" id="climate"></div>
-      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Fattori fissi</th><th>Con velocità GPS</th><th>Base scelta</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>I due metodi usano campioni e cicli di guida diversi. Lo scarto fra loro non quantifica il solo effetto del traffico. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole da verificare.</p></article>
+      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Fattori fissi</th><th>GPS + EEV fissi</th><th>Base scelta</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>I due metodi usano campioni e cicli di guida diversi. Lo scarto fra loro non quantifica il solo effetto del traffico. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole da verificare.</p></article>
       <div class="columns">
         <article><h2>Composizione osservata</h2><table><thead><tr><th>Alimentazione</th><th>Bus</th><th>km GPS</th></tr></thead><tbody id="fuels"></tbody></table></article>
-        <article><h2>Mezzi nello scenario</h2><p>Stesse percorrenze dopo la sostituzione. La strategia bilanciata pesa allo stesso modo le quote di CO₂, NOx e PM. Il centro è approssimato da un raggio di 1 km da piazza Duomo.</p><div class="scroll"><table><thead><tr><th>Bus</th><th>Alimentazione</th><th>km</th><th>kg CO₂</th></tr></thead><tbody id="chosen"></tbody></table></div></article>
+        <article><h2>Mezzi nello scenario</h2><p>La priorità per classe seleziona prima gli EEV, poi gli Euro VI e infine le classi ignote. A parità di classe precede il mezzo con più CO₂ stimata. Le percorrenze restano uguali. La strategia bilanciata pesa allo stesso modo le quote di CO₂, NOx e PM. Il centro è approssimato da un raggio di 1 km da piazza Duomo.</p><div class="scroll"><table><thead><tr><th>Bus</th><th>Alimentazione</th><th>Classe</th><th>km</th><th>kg CO₂</th></tr></thead><tbody id="chosen"></tbody></table></div></article>
       </div>
       <article><h2>Confronto a parità di mezzi sostituiti</h2><div class="scroll"><table><thead><tr><th>Priorità</th><th>CO₂ evitata (kg)</th><th>NOx evitati (g)</th><th>PM evitato (g)</th><th>NOx evitati in centro (g)</th></tr></thead><tbody id="comparison"></tbody></table></div></article>
       <article id="catalogPanel">
@@ -79,9 +79,9 @@
       <details open><summary>Fattori di emissione e limiti della simulazione</summary>
       <p><a href="https://www.mdpi.com/2073-4433/16/3/293">Atmosphere 2025, figure 10–12</a> · 28 autobus Euro VI di Parigi. Interpolazione approssimata delle curve di energia, NOx e CO ogni 10 km/h. CO₂ ricavata dall’energia con il rapporto CO₂/MJ VTT. Il PM resta fisso perché il conteggio di particelle non equivale alla massa.</p>
       <p>Velocità su tratti da 200 m e residui, comprese le soste osservate. Oltre i limiti si usa il valore a 10 o 70 km/h. Le alte velocità hanno meno riscontri. Non conosciamo motore acceso, carico, pendenza o consumi effettivi. Le soste isolate senza spostamento non generano una stima.</p>
-      <p>La tabella riporta il confronto a fattori fissi Euro VI su ciclo Braunschweig. PM indica particolato totale allo scarico, senza distinzione PM10 e PM2,5.</p>
+      <p>La tabella riporta il confronto a fattori fissi su ciclo Braunschweig. Per i due Avancity la classe EEV è stimata dal modello. Entrambi i metodi usano per loro la media di 11 prove VTT su autobus a metano a due assi, ponderata per numero di prove nelle tre fasce di percorrenza (6, 2 e 3). Il chilometraggio totale dei due mezzi è sconosciuto. PM indica particolato totale allo scarico, senza distinzione PM10 e PM2,5.</p>
       <div class="scroll"><table><thead><tr><th>g/km</th><th>CO₂</th><th>CO</th><th>NOx</th><th>PM</th></tr></thead><tbody id="factors"></tbody></table></div>
-      <p>Fonte <a href="https://cris.vtt.fi/ws/portalfiles/portal/26400446/City_bus_performance_evaluation.pdf" target="_blank" rel="noopener noreferrer">VTT-CR-00544-19, tabella 1</a>. Diesel fino a 150.000 km (7 prove), CNG da 347 a 36.047 km (2 prove). Campioni diversi per chilometraggio. Per i mezzi elettrici si assume zero allo scarico. La simulazione non valuta autonomia, ricariche o costo di acquisto.</p></details>
+      <p>Fonte <a href="https://cris.vtt.fi/ws/portalfiles/portal/26400446/City_bus_performance_evaluation.pdf" target="_blank" rel="noopener noreferrer">VTT-CR-00544-19, tabella 1</a>. Euro VI · Diesel fino a 150.000 km (7 prove), CNG da 347 a 36.047 km (2 prove). Campioni diversi per chilometraggio. Per i mezzi elettrici si assume zero allo scarico. La simulazione non valuta autonomia, ricariche o costo di acquisto.</p></details>
     </section>
   </div>
 </div>
