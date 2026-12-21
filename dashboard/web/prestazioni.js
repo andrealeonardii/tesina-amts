@@ -99,10 +99,35 @@ let selectedDay = "";
 let pending, refreshTimer;
 const reports = new Map();
 
-function moveDay(offset) {
-  const day = new Date((selectedDay || romeDay.format(new Date())) + "T00:00:00Z");
-  day.setUTCDate(day.getUTCDate() + offset);
-  load(day.toISOString().slice(0, 10));
+let availableDays = [];
+let measuredToday = "";
+
+function updateArrows() {
+  const today = romeDay.format(new Date());
+  const current = selectedDay || today;
+  const days = measuredToday === today ? [...availableDays, today] : availableDays;
+  const previous = days.findLast(day => day < current);
+  const next = days.find(day => day > current);
+  ui.prev.disabled = !previous;
+  ui.next.disabled = !next;
+  ui.prev.onclick = previous ? () => load(previous) : null;
+  ui.next.onclick = next ? () => load(next) : null;
+}
+
+async function refreshDays() {
+  try {
+    const response = await fetch("/api/prestazioni/giorni", {
+      cache: "no-store", signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error("Giornate non disponibili");
+    availableDays = await response.json();
+    updateArrows();
+  } catch {
+    // Conserva l'ultimo elenco valido. Il calendario resta utilizzabile.
+    setTimeout(refreshDays, 30000);
+    return;
+  }
+  setTimeout(refreshDays, 300000);
 }
 
 async function load(day = selectedDay) {
@@ -122,8 +147,7 @@ async function load(day = selectedDay) {
   selectedDay = day;
   ui.day.max = today;
   ui.day.value = day || today;
-  ui.prev.disabled = ui.day.value <= ui.day.min;
-  ui.next.disabled = ui.day.value >= today;
+  updateArrows();
   ui.live.setAttribute("aria-pressed", String(!day));
   const label = day ? day.split("-").reverse().join("/") : "ultime 24 ore";
   if (!dataset) ui.status.textContent = "Caricamento · " + label;
@@ -148,6 +172,10 @@ async function load(day = selectedDay) {
       }
     }
     dataset = result;
+    if (day === today) {
+      measuredToday = dataset.trips ? today : "";
+      updateArrows();
+    }
     const range = dataset.asOf * 1000;
     const period = day
       ? label + (day === today ? " · fino alle " + clock.format(range).slice(-5) : " · giornata intera")
@@ -189,8 +217,7 @@ async function load(day = selectedDay) {
   }
 }
 
-ui.prev.onclick = () => moveDay(-1);
-ui.next.onclick = () => moveDay(1);
+refreshDays();
 ui.live.onclick = () => load("");
 ui.day.onchange = () => {
   if (ui.day.validity.valid && ui.day.value) load(ui.day.value);

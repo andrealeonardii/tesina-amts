@@ -67,6 +67,22 @@ def prestazioni():
     return send_from_directory(WEB, "prestazioni.html")
 
 
+@app.get("/api/prestazioni/giorni")
+def performance_days():
+    try:
+        with connect_readonly() as db:
+            days = db.execute("""
+                SELECT report_day FROM public.bus_dashboard_daily_reports
+                WHERE (summary->>'trips')::integer > 0
+                  AND report_day < (now() AT TIME ZONE 'Europe/Rome')::date
+                ORDER BY report_day
+            """).fetchall()
+    except psycopg.Error as error:
+        app.logger.warning("Elenco giornate non disponibile (%s)", type(error).__name__)
+        return jsonify(error="Elenco giornate non disponibile"), 503
+    return jsonify([day.isoformat() for (day,) in days])
+
+
 @app.get("/api/prestazioni")
 def performance():
     today = datetime.now(ROME).date()
