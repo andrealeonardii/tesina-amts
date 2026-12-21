@@ -6,7 +6,7 @@ const clock = ts => new Date(ts*1000).toLocaleTimeString("it-IT",{hour:"2-digit"
 const order = (a,b) => a.localeCompare(b,"it",{numeric:true});
 const span = () => el("band").value.split("-").map(Number);
 const selected = line => !el("line").value || el("line").value === line;
-const sections = ["tempi","copertura","ambiente","emissioni"];
+const sections = ["tempi","copertura","ambiente","emissioni","ottimizzazione"];
 let data, map, layer, serial=0;
 function node(tag,text) {
   const x = document.createElement(tag);
@@ -298,11 +298,12 @@ function render() {
     if (a.hash==="#"+tab) a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
   }
-  el("filters").hidden=tab==="ambiente";
+  el("filters").hidden=tab==="ambiente" || tab==="ottimizzazione";
   el("line").parentElement.hidden=tab==="emissioni";
   el("bandLabel").textContent=tab!=="copertura"?"Ora GPS":"Partenza GTFS";
   el("day").disabled=false;
   el("status").textContent=data.dayStatus;
+  if (tab==="ottimizzazione") renderOptimization();
   if (tab==="emissioni") renderGrid();
   if (tab==="tempi") renderPace();
   if (tab==="copertura") renderMap();
