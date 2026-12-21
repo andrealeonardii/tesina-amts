@@ -43,15 +43,28 @@
       <details><summary>Interpretazione della copertura</summary><p>Ogni tracciato rappresenta una variante GTFS. La frequenza media è il numero di partenze nella fascia diviso per le ore della fascia, anche fuori servizio. Sui tratti condivisi le varianti si sovrappongono, senza sommare le frequenze. Una corsa prevista conta una volta se identificata nel replay con almeno due intervalli GPS validi e 300 m rilevati. Il tracciato è programmato, non prova il passaggio a ogni fermata. Un dato assente può dipendere dal feed, da lacune GPS o da identificativi diversi. Le partenze vicine a mezzanotte possono essere osservate solo in parte.</p></details>
     </section>
     <section id="ambiente" hidden>
+      <div class="controls-row">
+        <div><label for="period">Periodo della simulazione</label><select id="period"><option value="day">Giorno selezionato</option><option value="all">Intero storico</option></select></div>
+        <div><label for="reliability">Alimentazioni incluse</label><select id="reliability"><option value="all">Confermate e da fonti secondarie</option><option value="confirmed">Solo confermate</option></select></div>
+      </div>
       <article><h2>Quanti autobus termici sostituire?</h2>
       <div class="slider"><input id="share" type="range" min="0" max="100" step="1" value="20" aria-label="Percentuale di mezzi termici da convertire"><output id="percent" for="share"></output></div>
       <div id="presets"></div><p id="scope"></p></article>
       <div class="metrics" id="climate"></div>
-      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Attuali</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>Stima giornaliera sui chilometri GPS disponibili. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole con alimentazione incerta.</p></article>
+      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Attuali</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>Stima sui chilometri GPS disponibili nel periodo scelto. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole da verificare.</p></article>
       <div class="columns">
         <article><h2>Composizione osservata</h2><table><thead><tr><th>Alimentazione</th><th>Bus</th><th>km GPS</th></tr></thead><tbody id="fuels"></tbody></table></article>
         <article><h2>Mezzi nello scenario</h2><p>Priorità alla maggiore CO₂ stimata evitabile, a parità di percorrenza.</p><div class="scroll"><table><thead><tr><th>Bus</th><th>Alimentazione</th><th>km</th><th>kg CO₂</th></tr></thead><tbody id="chosen"></tbody></table></div></article>
       </div>
+      <article id="catalogPanel">
+        <h2>Catalogo delle matricole</h2>
+        <p id="confidenceSummary"></p>
+        <p>Il livello riguarda l’alimentazione. Le ipotesi sono escluse dai calcoli. Seleziona una matricola per consultare le fonti e le note.</p>
+        <div class="controls-row"><div><label for="lookup">Matricola</label><input id="lookup" type="search" placeholder="Es. 2033"></div>
+        <div><label for="level">Attendibilità</label><select id="level"><option value="">Tutti i livelli</option><option value="confirmed">Confermato</option><option value="secondary">Fonti secondarie</option><option value="unverified">Da verificare</option></select></div></div>
+        <div id="evidence" hidden></div>
+        <div class="scroll"><table><thead><tr><th>Bus</th><th>Modello</th><th>Alimentazione</th><th>Attendibilità</th><th>Giorni</th><th>km GPS</th></tr></thead><tbody id="catalogRows"></tbody></table></div>
+      </article>
       <details open><summary>Fattori di emissione e limiti della simulazione</summary>
       <p>Riferimento sperimentale Euro VI per autobus a due assi, ciclo Braunschweig. Non conosciamo la classe Euro o i consumi effettivi di ogni matricola. I fattori sono ipotesi comuni per alimentazione, non misure AMTS. PM indica particolato totale allo scarico, senza distinzione PM10 e PM2,5.</p>
       <div class="scroll"><table><thead><tr><th>g/km</th><th>CO₂</th><th>CO</th><th>NOx</th><th>PM</th></tr></thead><tbody id="factors"></tbody></table></div>

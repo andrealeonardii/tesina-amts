@@ -258,12 +258,13 @@ function render() {
 
 function addVehicleDetails(vehicle) {
   const info = node("div", "", "vehicle-details");
-  if (vehicle?.conflict) {
-    info.append(node("p", "Modello e alimentazione da verificare. La matricola compare per due modelli nel capitolato."));
-  } else {
-    const model = vehicle?.model || (vehicle?.brand ? vehicle.brand + " · modello da verificare" : "Modello da verificare");
-    info.append(node("p", model + " · " + (vehicle?.fuel || "alimentazione da verificare")));
-  }
+  const level = {confirmed:"Confermato",secondary:"Fonti secondarie",unverified:"Da verificare"};
+  const model = vehicle?.model || vehicle?.brand || "Modello da verificare";
+  info.append(node("p", model + " · " + (vehicle?.fuel || "alimentazione da verificare")));
+  info.append(node("strong", "Attendibilità · " + (level[vehicle?.confidence] || "Da verificare")));
+  if (vehicle?.hypothesis) info.append(node("p", "Ipotesi · " + vehicle.hypothesis));
+  if (vehicle?.note) info.append(node("p",vehicle.note));
+  else if (vehicle?.conflict) info.append(node("p","Matricola associata a due modelli nel capitolato."));
   if (vehicle?.sources?.length) {
     const links = node("ul", "", "vehicle-sources");
     for (const [label, url] of vehicle.sources) {

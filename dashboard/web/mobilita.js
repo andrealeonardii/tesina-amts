@@ -137,7 +137,7 @@ function scenario(fleet,share) {
   let km=0, known=0;
   for (const [bus,fuel,distance] of fleet) {
     const factor=factors.get(fuel);
-    const label=factor?fuel:"Non identificata";
+    const label=factor?fuel:"Esclusi dalla stima";
     const g=groups.get(label)||[0,0];
     g[0]++;g[1]+=distance;groups.set(label,g);
     km+=distance;
@@ -152,12 +152,56 @@ function scenario(fleet,share) {
   for (const v of chosen) v.emissions.forEach((g,i)=>saved[i]+=g);
   return {groups,candidates,chosen,baseline,saved,km,known};
 }
+const levels={confirmed:"Confermato",secondary:"Fonti secondarie",unverified:"Da verificare"};
+function fleetForPeriod() {
+  return el("period").value==="all" ? data.historyFleet : data.vehicles;
+}
+function showSources(bus,info) {
+  const box=el("evidence");
+  box.hidden=false;
+  box.replaceChildren(node("strong","Bus "+bus+" · "+levels[info.confidence || "unverified"]));
+  if (info.hypothesis) box.append(node("p","Ipotesi · "+info.hypothesis));
+  if (info.note) box.append(node("p",info.note));
+  for (const [label,url] of info.sources||[]) {
+    const link=node("a",label);
+    link.href=url; link.target="_blank"; link.rel="noopener noreferrer";
+    box.append(link);
+  }
+  box.append(button("Chiudi",()=>{box.hidden=true;}));
+}
+function renderCatalog() {
+  const fleet=fleetForPeriod();
+  const counts={confirmed:0,secondary:0,unverified:0};
+  const query=el("lookup").value.toUpperCase().replace(/^AMTS-/,"").trim();
+  el("catalogRows").replaceChildren();
+  el("evidence").hidden=true;
+  for (const [bus,fuel,km,days] of fleet) {
+    const info=data.catalog[bus]||{};
+    const level=info.confidence||"unverified";
+    counts[level]++;
+    if (!bus.includes(query) || (el("level").value && el("level").value!==level)) continue;
+    const badge=node("span",levels[level]);
+    badge.className="confidence "+level;
+    row("catalogRows",[button(bus,()=>showSources(bus,info)),info.model||info.brand||"Da verificare",
+      fuel||"Da verificare",badge,days||1,fmt(km)]);
+  }
+  if (!el("catalogRows").children.length) row("catalogRows",["Nessun risultato"]);
+  el("confidenceSummary").textContent=fleet.length+" mezzi unici nel periodo · "+counts.confirmed+" confermati · "+counts.secondary+" da fonti secondarie · "+counts.unverified+" da verificare";
+}
 function renderEnvironment() {
   const share=Number(el("share").value);
-  const {groups,candidates,chosen,baseline,saved,km,known}=scenario(data.vehicles,share);
+  const all=el("period").value==="all";
+  const strict=el("reliability").value==="confirmed";
+  const fleet=fleetForPeriod().map(([bus,fuel,km])=>
+    [bus,strict && data.catalog[bus]?.confidence!=="confirmed" ? null : fuel,km]);
+  const {groups,candidates,chosen,baseline,saved,km,known}=scenario(fleet,share);
+  const period=all ? dateLabel(data.days.at(-1))+" – "+dateLabel(data.days[0])+" · "+data.days.length+" giorni con GPS" : dateLabel(data.day);
+  el("day").disabled=all;
+  if (all) el("status").textContent="Intero storico · "+period+" · Ogni matricola è conteggiata una sola volta. Le percorrenze includono giornate parziali.";
+  else el("status").textContent=data.dayStatus;
   el("percent").textContent=share+"%";
   for (const b of el("presets").children) b.setAttribute("aria-pressed",b.value===String(share));
-  el("scope").textContent="Intera flotta del giorno · "+data.vehicles.length+" mezzi con percorrenza · "+fmt(known)+" su "+fmt(km)+" km con alimentazione nota. Percentuale arrotondata al mezzo più vicino.";
+  el("scope").textContent=period+" · "+fleet.length+" mezzi con percorrenza · "+fmt(known)+" su "+fmt(km)+" km inclusi nelle stime. Percentuale arrotondata al mezzo più vicino.";
   cards("climate",[["Mezzi termici sostituiti",chosen.length+" su "+candidates.length],["CO₂ evitata",fmt(saved[0]/1000)+" kg"],["Riduzione CO₂",baseline[0]?fmt(100*saved[0]/baseline[0])+"%":"—"]]);
   for (const id of ["pollutants","fuels","chosen"]) el(id).replaceChildren();
   ["CO₂ (kg)","CO (g)","NOx (g)","PM (g)"].forEach((label,i)=>{
@@ -178,9 +222,11 @@ function render() {
   }
   el("filters").hidden=tab==="ambiente";
   el("bandLabel").textContent=tab==="tempi"?"Ora GPS":"Partenza GTFS";
+  el("day").disabled=false;
+  el("status").textContent=data.dayStatus;
   if (tab==="tempi") renderPace();
   if (tab==="copertura") renderMap();
-  if (tab==="ambiente") renderEnvironment();
+  if (tab==="ambiente") {renderEnvironment();renderCatalog();}
 }
 async function loadDay(day) {
   const request=++serial;
@@ -193,14 +239,14 @@ async function loadDay(day) {
     if (request!==serial) return;
     if (!result.days.length) {el("status").textContent="Nessuna giornata archiviata.";return;}
     data=result;
-    history.replaceState(null,"","?day="+data.day+location.hash);
+    updateLocation();
     el("day").replaceChildren(...data.days.map(d=>new Option(dateLabel(d),d)));
     el("day").value=data.day;el("day").disabled=false;
     const old=el("line").value;
     const routes=[...new Set([...data.pace,...data.paths].map(r=>r[0]))].sort(order);
     el("line").replaceChildren(new Option("Tutta la rete",""),...routes.map(line=>new Option(line,line)));
     if (routes.includes(old)) el("line").value=old;
-    el("status").textContent="Storico · GPS dalle "+clock(data.first)+" alle "+clock(data.last)+" · Possibili lacune interne."+
+    data.dayStatus="Storico · GPS dalle "+clock(data.first)+" alle "+clock(data.last)+" · Possibili lacune interne."+
       (data.inferred?" Alcuni orari sono ricostruiti dalle versioni GTFS 188 e 190.":"")+
       (!data.paths.length?" Calendario GTFS non disponibile per questa data.":"");
     el("body").hidden=false;
@@ -219,6 +265,16 @@ for (const n of [0,10,20,50,100]) {
 for (let h=0;h<24;h++) el("band").add(new Option(String(h).padStart(2,"0")+":00 – "+String(h+1).padStart(2,"0")+":00",h+"-"+(h+1)));
 el("day").onchange=()=>loadDay(el("day").value);
 for (const id of ["line","band","frequency"]) el(id).onchange=render;
+if (new URLSearchParams(location.search).get("period")==="all") el("period").value="all";
+function updateLocation() {
+  const query=new URLSearchParams({day:data.day});
+  if (el("period").value==="all") query.set("period","all");
+  history.replaceState(null,"","?"+query+location.hash);
+}
+el("period").onchange=()=>{updateLocation();render();};
+el("reliability").onchange=renderEnvironment;
+el("lookup").oninput=renderCatalog;
+el("level").onchange=renderCatalog;
 el("share").oninput=renderEnvironment;
 window.addEventListener("hashchange",render);
 loadDay(new URLSearchParams(location.search).get("day"));

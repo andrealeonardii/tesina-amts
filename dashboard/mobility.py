@@ -5,7 +5,7 @@ from itertools import groupby
 import gzip
 import json
 
-from fleet import LABELS, distance, vehicle_details, STOPS
+from fleet import LABELS, distance, scenario_fuel, STOPS
 from gtfs_report import ROME, schedule
 from history import ROUTES
 from performance import trip_plan
@@ -78,8 +78,7 @@ def calculate(day, tracks):
                     and plans[match][0] == route):
                 observed.add(match)
         if bus_m:
-            details = vehicle_details(bus) or {}
-            fuel = None if details.get("conflict") else details.get("fuel")
+            fuel = scenario_fuel(bus)
             vehicles.append([bus, fuel, round(bus_m/1000, 3)])
     routes = defaultdict(lambda: [0, 0])
     for trip, (route, shape, hour, start, end) in plans.items():

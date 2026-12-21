@@ -33,3 +33,26 @@ class MobilityTest(unittest.TestCase):
         self.assertAlmostEqual(data["pace"][0][3],890,delta=2)
         self.assertIsNone(data["vehicles"][1][1])
         self.assertEqual(data["vehicles"][0][1],"Gasolio")
+
+
+class CatalogTest(unittest.TestCase):
+    def test_confidence(self):
+        from fleet import vehicle_details, scenario_fuel
+        for bus in ("4401","4402","4404","4405"):
+            self.assertEqual(vehicle_details(bus)["confidence"],"confirmed")
+            self.assertEqual(scenario_fuel(bus),"Metano (CNG)")
+        for bus in ("2410","2412","2413","2414","2415","2416","2417"):
+            self.assertEqual(vehicle_details(bus)["confidence"],"secondary")
+            self.assertEqual(scenario_fuel(bus),"Metano (CNG)")
+        for bus in ("2034","2036","4204","4206"):
+            self.assertEqual(vehicle_details(bus)["confidence"],"secondary")
+            self.assertEqual(scenario_fuel(bus),"Elettrico")
+        self.assertTrue(vehicle_details("4204")["conflict"])
+        self.assertTrue(vehicle_details("4206")["conflict"])
+
+    def test_unverified_excluded(self):
+        from fleet import vehicle_details, scenario_fuel
+        self.assertEqual(vehicle_details("2033")["confidence"],"unverified")
+        self.assertIn("K-Bus",vehicle_details("2033")["hypothesis"])
+        self.assertIsNone(scenario_fuel("2033"))
+        self.assertIsNone(scenario_fuel("9999"))

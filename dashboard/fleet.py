@@ -37,8 +37,15 @@ def vehicle_details(bus_id):
         entry = next((row for row in CATALOG["series"] if row["from"] <= number <= row["to"]), None)
     if entry is None:
         return None
-    return {**{field: entry[field] for field in ("model", "brand", "fuel", "conflict") if field in entry},
+    return {**{field: entry[field] for field in ("model", "brand", "fuel", "conflict", "confidence", "hypothesis", "note") if field in entry},
             "sources": [CATALOG["sources"][ref] for ref in entry["refs"]]}
+
+
+def scenario_fuel(bus_id):
+    info = vehicle_details(bus_id) or {}
+    if info.get("confidence") in {"confirmed", "secondary"}:
+        return info.get("fuel")
+    return None
 
 
 def distance(a, b):

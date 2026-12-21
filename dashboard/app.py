@@ -12,7 +12,7 @@ import time
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 import psycopg
 
-from fleet import snapshot
+from fleet import snapshot, vehicle_details, scenario_fuel
 from history import journey, ROUTES
 from gtfs_report import ROME, report
 from performance import summarize
@@ -234,6 +234,12 @@ def mobility_api():
             selected = selected or days[0]
             if selected not in days:
                 abort(404)
+            totals = db.execute("""
+                SELECT v->>0, sum((v->>2)::numeric)::float, count(*)
+                FROM public.bus_dashboard_mobility
+                CROSS JOIN LATERAL jsonb_array_elements(metrics->'vehicles') AS v
+                GROUP BY 1 ORDER BY 1
+            """).fetchall()
             # Una settimana civile fino al giorno scelto, con eventuali lacune.
             rows = db.execute("""
                 SELECT report_day, metrics::text FROM public.bus_dashboard_mobility
@@ -248,7 +254,9 @@ def mobility_api():
         data["week"][day.isoformat()] = {"pace": item["pace"], "first": item["first"], "last": item["last"]}
         if day.isoformat() == selected:
             data.update(item)
-    data["shapes"] = {key: ROUTES["shapes"][key] for key in {r[1] for r in item["paths"]}
+    data["historyFleet"] = [[bus, scenario_fuel(bus), km, n] for bus, km, n in totals]
+    data["catalog"] = {bus: vehicle_details(bus) for bus, _, _ in totals}
+    data["shapes"] = {key: ROUTES["shapes"][key] for key in {r[1] for r in data["paths"]}
                       if key in ROUTES["shapes"]}
     raw = json.dumps(data, separators=(",", ":"), allow_nan=False).encode()
     if request.accept_encodings["gzip"]:
