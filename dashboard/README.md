@@ -73,3 +73,13 @@ Il 16 e 17 dicembre 2026 per le corse 189 senza archivio originale vengono
 usati gli orari 188 solo se linea, sequenze, fermate e orari coincidono con
 la versione 190 e il calendario 188 è valido. Il campo `schedule_reconstructed`
 identifica queste stime. Il limite di abbinamento è ±45 minuti.
+
+### Analisi mobilità
+
+La pagina autenticata `/mobilita` legge `/api/mobilita?day=AAAA-MM-GG` per il giorno selezionato e i sei precedenti. Il processo notturno `reports` riutilizza i replay delle giornate concluse, anche nel recupero iniziale. Installare `mobility.sql` dopo `performance_history.sql`. La tabella aggregata è in sola lettura per la dashboard.
+
+- **Tempi per km** calcola il rapporto tra secondi totali e km GPS, incluse le soste. Gli intervalli sono dello stesso mezzo, linea e corsa, fino a 90 secondi e 100 km/h. Sotto 8 metri la distanza è azzerata. Le corde tra rilevazioni sottostimano le curve. La fascia dipende dal primo punto di ogni intervallo.
+- **Copertura** raggruppa le partenze programmate per linea e variante GTFS, con filtro per ora di partenza. Si usa la versione più recente attiva nel giorno di servizio e si includono le partenze oltre la mezzanotte del giorno precedente. La mappa confronta il programma con gli identificativi distinti con almeno due intervalli validi e 300 metri GPS per traccia. Per il GTFS 189 si applicano le corrispondenze verificate in `performance.trip_plan`. Le assenze GPS non certificano soppressioni. Il confronto richiede un calendario statico valido.
+- **Elettrificazione** considera la distanza giornaliera di ogni matricola con alimentazione documentata, esclude i conflitti e ordina i mezzi termici per CO₂ allo scarico stimata. La quota selezionata è arrotondata al mezzo più vicino. I fattori in g/km di CO₂, CO, NOx e PM provengono dalla [tabella 1 VTT-CR-00544-19](https://cris.vtt.fi/ws/portalfiles/portal/26400446/City_bus_performance_evaluation.pdf), ciclo Braunschweig Euro VI a due assi. Sono parametri di scenario, senza emissioni a monte o da usura. Le classi Euro e i consumi effettivi non sono verificati.
+
+Per i test eseguire `python -m unittest -v test_mobility test_replay` nella cartella dashboard.
