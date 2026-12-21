@@ -7,6 +7,10 @@ Progetto di IoT per monitorare la flotta autobus AMTS di Catania. Il collector P
 | [aci/](aci/) | Collector, configurazione ThingsBoard, test e modelli Bicep per Azure Container Instances e PostgreSQL. |
 | [dashboard/](dashboard/) | Backend Flask, frontend Leaflet, analisi di puntualità, dati statici GTFS e SQL di lettura. |
 
+## Analisi della puntualità
+
+Il [rapporto statistico AMTS del 10-20 dicembre 2026 (PDF)](docs/AMTS-statistiche-storiche.pdf) raccoglie i dati di 49 linee e 164 autobus. Le pagine 5-7 confrontano la puntualità osservata con quella simulata dopo una revisione degli orari.
+
 ## Anteprima locale
 
 Servono Python 3 e un browser con accesso alla cartografia OpenStreetMap.
