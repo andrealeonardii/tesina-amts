@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SQL_FILES = ("dashboard_view.sql", "trip_history.sql", "performance_history.sql")
+SQL_FILES = ("dashboard_view.sql", "trip_history.sql", "performance_history.sql", "mobility.sql")
 KEYS = (
     ("pgPassword", "collector-pg-runtime"),
     ("gatewayToken", "collector-gateway-token"),
@@ -82,7 +82,9 @@ def apply_database(mode):
             if mode == "reports":
                 sys.path.insert(0, str(ROOT / "dashboard"))
                 from daily_reports import prepare_reports
+                from mobility import prepare_mobility
                 prepare_reports(connection)
+                prepare_mobility(connection)
                 return
             connection.execute("SET LOCAL lock_timeout = '4s'")
             connection.execute("SET LOCAL statement_timeout = '30s'")

@@ -16,7 +16,7 @@ APP_FILES = (
 )
 WEB_FILES = (
     "app.js", "collaudo.html", "collaudo.js", "index.html",
-    "prestazioni.html", "prestazioni.js", "sample.js", "style.css",
+    "mobilita.html", "mobilita.js", "mobilita.css", "prestazioni.html", "prestazioni.js", "sample.js", "style.css",
 )
 
 

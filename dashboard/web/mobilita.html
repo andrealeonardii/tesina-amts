@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analisi mobilità · Flotta AMTS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="/mobilita.css">
+  <script defer src="/mobilita.js"></script>
+</head>
+<body>
+<header>
+  <div><p class="eyebrow">CATANIA · FLOTTA AMTS</p><h1>Analisi mobilità</h1></div>
+  <nav class="header-links"><a href="/">Mappa autobus</a><a href="/prestazioni">Puntualità e rallentamenti</a></nav>
+</header>
+<div class="desk">
+  <div class="top">
+    <nav id="tabs" aria-label="Analisi"><a href="#tempi">Tempi per km</a><a href="#copertura">Copertura e frequenze</a><a href="#ambiente">Elettrificazione</a></nav>
+    <div><label for="day">Giorno osservato</label><select id="day" disabled></select></div>
+  </div>
+  <p id="status" role="status">Lettura dello storico GPS…</p>
+  <div id="body" hidden>
+    <div id="filters" class="controls-row">
+      <div><label for="line">Linea</label><select id="line"><option value="">Tutta la rete</option></select></div>
+      <div><label for="band" id="bandLabel">Fascia oraria</label><select id="band"><option value="0-24">Intera giornata</option><option value="0-5">00–05 · Notte</option><option value="5-12">05–12 · Mattina</option><option value="12-18">12–18 · Pomeriggio</option><option value="18-24">18–24 · Sera</option></select></div>
+    </div>
+    <section id="tempi" hidden>
+      <div class="metrics" id="speed"></div>
+      <div class="columns">
+        <article><h2>Tempo di percorrenza per linea</h2><p>Seleziona una linea per confrontarla nei giorni precedenti.</p>
+         <div class="scroll"><table><thead><tr><th>Linea</th><th>min:s/km</th><th>km/h</th><th>km GPS</th></tr></thead><tbody id="lines"></tbody></table></div>
+        </article>
+        <article><h2 id="trendTitle">Ultimi sette giorni</h2><p>Una barra più lunga indica più tempo per chilometro. Il trattino indica dati assenti o meno di 1 km.</p><div id="trend"></div><h3>Fasce del giorno selezionato</h3><div id="bands"></div></article>
+      </div>
+      <details><summary>Come calcoliamo minuti e secondi per km</summary><p>Tempo totale osservato diviso per la distanza GPS totale, comprese le soste fra campioni della stessa corsa. Escludiamo intervalli oltre 90 s, tempi non positivi e salti oltre 100 km/h. Spostamenti sotto 8 m contano come sosta. Ogni intervallo è attribuito all’ora di inizio. Le distanze in linea retta tra campioni possono sottostimare le curve. Il dato è aggregato sulle direzioni e non misura l’attesa del passeggero. Sotto 1 km non mostriamo il rapporto.</p></details>
+    </section>
+    <section id="copertura" hidden>
+      <div class="controls-row"><div><label for="frequency">Spessore e colore dei percorsi</label><select id="frequency"><option value="plan">Frequenza programmata</option><option value="gps">Corse rilevate via GPS</option><option value="gap">Quota senza riscontro GPS</option></select></div><button id="city">Centro di Catania</button><button id="extent">Inquadra rete</button></div><p id="coverageText"></p>
+      <div id="network" aria-label="Frequenza per variante di percorso"></div><div id="legend"></div>
+      <article><h2>Varianti di percorso</h2><p id="mapHint">Seleziona un percorso per inquadrarlo e leggere la frequenza.</p><div class="scroll"><table><thead><tr><th>Linea</th><th>Da → a</th><th>Previste</th><th>Con GPS</th><th>Prev./ora</th><th>GPS/ora</th></tr></thead><tbody id="paths"></tbody></table></div></article>
+      <details><summary>Interpretazione della copertura</summary><p>Ogni tracciato rappresenta una variante GTFS. La frequenza media è il numero di partenze nella fascia diviso per le ore della fascia, anche fuori servizio. Sui tratti condivisi le varianti si sovrappongono, senza sommare le frequenze. Una corsa prevista conta una volta se identificata nel replay con almeno due intervalli GPS validi e 300 m rilevati. Il tracciato è programmato, non prova il passaggio a ogni fermata. Un dato assente può dipendere dal feed, da lacune GPS o da identificativi diversi. Le partenze vicine a mezzanotte possono essere osservate solo in parte.</p></details>
+    </section>
+    <section id="ambiente" hidden>
+      <article><h2>Quanti autobus termici sostituire?</h2>
+      <div class="slider"><input id="share" type="range" min="0" max="100" step="1" value="20" aria-label="Percentuale di mezzi termici da convertire"><output id="percent" for="share"></output></div>
+      <div id="presets"></div><p id="scope"></p></article>
+      <div class="metrics" id="climate"></div>
+      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Attuali</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>Stima giornaliera sui chilometri GPS disponibili. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole con alimentazione incerta.</p></article>
+      <div class="columns">
+        <article><h2>Composizione osservata</h2><table><thead><tr><th>Alimentazione</th><th>Bus</th><th>km GPS</th></tr></thead><tbody id="fuels"></tbody></table></article>
+        <article><h2>Mezzi nello scenario</h2><p>Priorità alla maggiore CO₂ stimata evitabile, a parità di percorrenza.</p><div class="scroll"><table><thead><tr><th>Bus</th><th>Alimentazione</th><th>km</th><th>kg CO₂</th></tr></thead><tbody id="chosen"></tbody></table></div></article>
+      </div>
+      <details open><summary>Fattori di emissione e limiti della simulazione</summary>
+      <p>Riferimento sperimentale Euro VI per autobus a due assi, ciclo Braunschweig. Non conosciamo la classe Euro o i consumi effettivi di ogni matricola. I fattori sono ipotesi comuni per alimentazione, non misure AMTS. PM indica particolato totale allo scarico, senza distinzione PM10 e PM2,5.</p>
+      <div class="scroll"><table><thead><tr><th>g/km</th><th>CO₂</th><th>CO</th><th>NOx</th><th>PM</th></tr></thead><tbody id="factors"></tbody></table></div>
+      <p>Fonte <a href="https://cris.vtt.fi/ws/portalfiles/portal/26400446/City_bus_performance_evaluation.pdf" target="_blank" rel="noopener noreferrer">VTT-CR-00544-19, tabella 1</a>. Diesel fino a 150.000 km (7 prove), CNG da 347 a 36.047 km (2 prove). Campioni diversi per chilometraggio. Per i mezzi elettrici si assume zero allo scarico. La simulazione non valuta autonomia, ricariche o costo di acquisto.</p></details>
+    </section>
+  </div>
+</div>
+</body></html>

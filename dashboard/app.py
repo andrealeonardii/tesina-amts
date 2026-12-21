@@ -3,6 +3,8 @@ from collections import OrderedDict
 from datetime import date, datetime
 from pathlib import Path
 import os
+import gzip
+import json
 import re
 import threading
 import time
@@ -11,7 +13,7 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 import psycopg
 
 from fleet import snapshot
-from history import journey
+from history import journey, ROUTES
 from gtfs_report import ROME, report
 from performance import summarize
 
@@ -52,7 +54,7 @@ def security_headers(response):
 
 
 @app.get("/")
-@app.get("/<any(app.js,style.css,sample.js,collaudo.js,prestazioni.js):asset>")
+@app.get("/<any(app.js,style.css,sample.js,collaudo.js,prestazioni.js,mobilita.js,mobilita.css):asset>")
 def home(asset="index.html"):
     return send_from_directory(WEB, asset)
 
@@ -213,3 +215,43 @@ def replay_data(day):
     if not row:
         abort(404)
     return Response(bytes(row[0]), mimetype="application/json", headers={"Content-Encoding": "gzip"})
+
+
+@app.get("/mobilita")
+def mobility():
+    return send_from_directory(WEB, "mobilita.html")
+
+
+@app.get("/api/mobilita")
+def mobility_api():
+    selected = request.args.get("day")
+    try:
+        with connect_readonly() as db:
+            days = [row[0].isoformat() for row in db.execute(
+                "SELECT report_day FROM public.bus_dashboard_mobility ORDER BY report_day DESC")]
+            if not days:
+                return jsonify(days=[])
+            selected = selected or days[0]
+            if selected not in days:
+                abort(404)
+            # Una settimana civile fino al giorno scelto, con eventuali lacune.
+            rows = db.execute("""
+                SELECT report_day, metrics::text FROM public.bus_dashboard_mobility
+                WHERE report_day BETWEEN %s::date - 6 AND %s::date ORDER BY report_day
+            """, (selected, selected)).fetchall()
+    except psycopg.Error as error:
+        app.logger.warning("Mobilità non disponibile (%s)", type(error).__name__)
+        return jsonify(error="Indicatori non disponibili"), 503
+    data = {"days": days, "day": selected, "week": {}}
+    for day, metrics in rows:
+        item = json.loads(metrics)
+        data["week"][day.isoformat()] = {"pace": item["pace"], "first": item["first"], "last": item["last"]}
+        if day.isoformat() == selected:
+            data.update(item)
+    data["shapes"] = {key: ROUTES["shapes"][key] for key in {r[1] for r in item["paths"]}
+                      if key in ROUTES["shapes"]}
+    raw = json.dumps(data, separators=(",", ":"), allow_nan=False).encode()
+    if request.accept_encodings["gzip"]:
+        return Response(gzip.compress(raw, 3), mimetype="application/json",
+                        headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return Response(raw, mimetype="application/json")
