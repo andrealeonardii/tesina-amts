@@ -132,6 +132,7 @@ function renderMap() {
 }
 // VTT-CR-00544-19, tabella 1. g/km allo scarico per CO2, CO, NOx e PM.
 const factors=new Map([["Gasolio",[1117,.14,.10,.017]],["Metano (CNG)",[1068,.53,.09,.025]],["Elettrico",[0,0,0,0]]]);
+const classLabel=info=>info?.euro==="EEV"?"EEV":info?.euro?"Euro "+info.euro:"Ignota";
 let gridMap, overlay;
 function renderGrid() {
   const [a,b]=span(), index=Number(el("species").value), unit=index?"g":"kg";
@@ -178,7 +179,8 @@ function scenario(fleet,share) {
   const groups=new Map(), candidates=[], baseline=[0,0,0,0], saved=[0,0,0,0];
   let km=0, known=0;
   for (const [bus,fuel,distance] of fleet) {
-    const factor=factors.get(fuel);
+    const euro=data.catalog[bus]?.euro;
+    const factor=fuel==="Metano (CNG)" && euro==="EEV"?data.eevFactors:factors.get(fuel);
     const label=factor?fuel:"Esclusi dalla stima";
     const g=groups.get(label)||[0,0];
     g[0]++;g[1]+=distance;groups.set(label,g);
@@ -189,15 +191,16 @@ function scenario(fleet,share) {
     const v=env[bus];
     thermalKm+=distance;low+=v[4];high+=v[5];seconds+=v[7];dwell+=v[8];
     const emissions=factor.map((n,i)=>{
-      fixed[i]+=n*distance;
+      const fixedGrams=euro==="EEV"?v[i]:n*distance;
+      fixed[i]+=fixedGrams;
       varying[i]+=v[i];
-      const grams=dynamic?v[i]:n*distance;
+      const grams=dynamic?v[i]:fixedGrams;
       baseline[i]+=grams;
       return grams;
     });
-    candidates.push({bus,fuel,distance,emissions,centre:dynamic?v[6]:v[9]*factor[2]});
+    candidates.push({bus,fuel,euro,distance,emissions,centre:(dynamic||euro==="EEV")?v[6]:v[9]*factor[2]});
   }
-  const score=(v,key)=>key==="centre"?v.centre:key==="mix"?
+  const score=(v,key)=>key==="oldest"?({EEV:2,VI:1}[v.euro]||0):key==="centre"?v.centre:key==="mix"?
     [0,2,3].reduce((n,i)=>n+v.emissions[i]/(baseline[i]||1),0):v.emissions[key];
   const choose=key=>[...candidates].sort((a,b)=>score(b,key)-score(a,key)||b.emissions[0]-a.emissions[0]||order(a.bus,b.bus))
     .slice(0,Math.round(candidates.length*share/100));
@@ -221,6 +224,7 @@ function showSources(bus,info) {
   const box=el("evidence");
   box.hidden=false;
   box.replaceChildren(node("strong","Bus "+bus+" · "+levels[info.confidence || "unverified"]));
+  if (info.euro) box.append(node("p",[classLabel(info),info.euroBasis,info.euroConfidence && "Attendibilità "+info.euroConfidence,info.seriesYear && "Serie / consegna "+info.seriesYear,info.engine].filter(Boolean).join(" · ")));
   if (info.hypothesis) box.append(node("p","Ipotesi · "+info.hypothesis));
   if (info.note) box.append(node("p",info.note));
   for (const [label,url] of info.sources||[]) {
@@ -244,7 +248,7 @@ function renderCatalog() {
     const badge=node("span",levels[level]);
     badge.className="confidence "+level;
     row("catalogRows",[button(bus,()=>showSources(bus,info)),info.model||info.brand||"Da verificare",
-      fuel||"Da verificare",badge,info.euro?"Euro "+info.euro+" · "+info.euroBasis:fuel==="Elettrico"?"Non applicabile":"Ignota",days||1,fmt(km)]);
+      fuel||"Da verificare",badge,info.euro?classLabel(info)+" · "+info.euroBasis:fuel==="Elettrico"?"Non applicabile":"Ignota",days||1,fmt(km)]);
   }
   if (!el("catalogRows").children.length) row("catalogRows",["Nessun risultato"]);
   el("confidenceSummary").textContent=fleet.length+" mezzi unici nel periodo · "+counts.confirmed+" confermati · "+counts.secondary+" da fonti secondarie · "+counts.unverified+" da verificare";
@@ -255,14 +259,17 @@ function renderEnvironment() {
   const strict=el("reliability").value==="confirmed";
   const source=fleetForPeriod();
   const thermal=source.filter(([,fuel])=>factors.get(fuel)?.[0]);
-  const attributed=thermal.filter(([bus])=>data.catalog[bus]?.euro==="VI");
+  const attributed=thermal.filter(([bus])=>data.catalog[bus]?.euro);
+  const eev=thermal.filter(([bus])=>data.catalog[bus]?.euro==="EEV");
+  const vi=thermal.filter(([bus])=>data.catalog[bus]?.euro==="VI");
   const distance=list=>list.reduce((sum,v)=>sum+v[2],0);
   el("euroSummary").textContent=thermal.length?
-    "Prima dei filtri · Euro VI attribuita a "+attributed.length+" su "+thermal.length+" termici ("+fmt(100*attributed.length/thermal.length)+"% dei mezzi, "+fmt(100*distance(attributed)/distance(thermal))+"% dei km termici). Classe ignota per "+(thermal.length-attributed.length)+". Le fonti riguardano serie, lotti o gamme. Nessuna verifica sul singolo libretto.":"Nessun termico osservato.";
+    "Prima dei filtri · "+vi.length+" Euro VI e "+eev.length+" EEV. Classe attribuita a "+attributed.length+" su "+thermal.length+" termici ("+fmt(100*attributed.length/thermal.length)+"% dei mezzi, "+fmt(100*distance(attributed)/distance(thermal))+"% dei km termici). Classe ignota per "+(thermal.length-attributed.length)+". Le fonti riguardano serie, lotti o gamme. Nessuna verifica sul singolo libretto.":"Nessun termico osservato.";
   const fleet=source.map(([bus,fuel,km])=>{
     const info=data.catalog[bus]||{};
     const excluded=(strict && info.confidence!=="confirmed") ||
-      (el("euroFilter").value==="series" && fuel!=="Elettrico" && info.euro!=="VI");
+      (el("euroFilter").value==="series" && fuel!=="Elettrico" && info.euro!=="VI") ||
+      (el("euroFilter").value==="eev" && fuel!=="Elettrico" && info.euro!=="EEV");
     return [bus,excluded?null:fuel,km];
   });
   const {fixed,varying,groups,candidates,chosen,baseline,saved,km,known}=scenario(fleet,share);
@@ -280,8 +287,8 @@ function renderEnvironment() {
     row("pollutants",[label,amount(fixed[i]),amount(varying[i]),amount(baseline[i]),amount(Math.max(0,baseline[i]-saved[i])),amount(saved[i]),baseline[i]?fmt(100*saved[i]/baseline[i])+"%":"—"]);
   });
   for (const [key,[count,m]] of groups) row("fuels",[key,count,fmt(m)]);
-  for (const v of chosen) row("chosen",[v.bus,v.fuel,fmt(v.distance),fmt(v.emissions[0]/1000)]);
-  if (!chosen.length) row("chosen",["Nessun mezzo","—","—","—"]);
+  for (const v of chosen) row("chosen",[v.bus,v.fuel,classLabel(v),fmt(v.distance),fmt(v.emissions[0]/1000)]);
+  if (!chosen.length) row("chosen",["Nessun mezzo","—","—","—","—"]);
 }
 function render() {
   if (!data) return;
@@ -312,6 +319,9 @@ async function loadDay(day) {
     if (request!==serial) return;
     if (!result.days.length) {el("status").textContent="Nessuna giornata archiviata.";return;}
     data=result;
+    el("factors").replaceChildren();
+    for (const [fuel,values] of factors) row("factors",[fuel+(values[0]?" · Euro VI":""),...values.map(x=>fmt(x,3))]);
+    row("factors",["Metano (CNG) · EEV",...data.eevFactors.map(x=>fmt(x,3))]);
     updateLocation();
     el("day").replaceChildren(...data.days.map(d=>new Option(dateLabel(d),d)));
     el("day").value=data.day;el("day").disabled=false;
@@ -330,7 +340,7 @@ async function loadDay(day) {
     console.error(error.name);
   }
 }
-for (const [fuel,values] of factors) row("factors",[fuel,...values.map(x=>fmt(x,3))]);
+
 for (const n of [0,10,20,50,100]) {
   const b=button(n+"%",()=>{el("share").value=n;renderEnvironment();});
   b.value=n;el("presets").append(b);

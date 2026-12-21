@@ -6,7 +6,7 @@ import gzip
 import json
 
 from emissions import CURVES, Estimate, grid
-from fleet import LABELS, distance, scenario_fuel, STOPS
+from fleet import vehicle_details, LABELS, distance, scenario_fuel, STOPS
 from gtfs_report import ROME, schedule
 from history import ROUTES
 from performance import trip_plan
@@ -54,7 +54,8 @@ def calculate(day, tracks):
     for bus, track in tracks.items():
         bus_m = 0
         fuel = scenario_fuel(bus)
-        estimate = Estimate(fuel, cells) if fuel in CURVES else None
+        euro = (vehicle_details(bus) or {}).get("euro")
+        estimate = Estimate(fuel, cells, euro) if fuel in CURVES else None
         for (trip, route), points in groupby(track, key=lambda p: (p[3], p[4])):
             points = list(points)
             if not trip or len(points) < 2:

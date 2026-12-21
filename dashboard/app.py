@@ -12,7 +12,7 @@ import time
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 import psycopg
 
-from fleet import snapshot, vehicle_details, scenario_fuel
+from fleet import EEV_CNG, snapshot, vehicle_details, scenario_fuel
 from history import journey, ROUTES
 from gtfs_report import ROME, report
 from performance import summarize
@@ -261,6 +261,7 @@ def mobility_api():
         data["week"][day.isoformat()] = {"pace": item["pace"], "first": item["first"], "last": item["last"]}
         if day.isoformat() == selected:
             data.update(item)
+    data["eevFactors"] = EEV_CNG
     data["historyEnvironment"] = history_env
     data["historyFleet"] = [[bus, scenario_fuel(bus), km, n] for bus, km, n in totals]
     data["catalog"] = {bus: vehicle_details(bus) for bus, _, _ in totals}

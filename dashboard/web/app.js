@@ -261,7 +261,12 @@ function addVehicleDetails(vehicle) {
   const level = {confirmed:"Confermato",secondary:"Fonti secondarie",unverified:"Da verificare"};
   const model = vehicle?.model || vehicle?.brand || "Modello da verificare";
   info.append(node("p", model + " · " + (vehicle?.fuel || "alimentazione da verificare")));
-  info.append(node("strong", "Attendibilità · " + (level[vehicle?.confidence] || "Da verificare")));
+  info.append(node("strong", "Attendibilità alimentazione · " + (level[vehicle?.confidence] || "Da verificare")));
+  if (vehicle?.euro) info.append(node("p",[
+    vehicle.euro==="EEV"?"EEV":"Euro "+vehicle.euro, vehicle.euroBasis,
+    vehicle.euroConfidence && "Attendibilità classe "+vehicle.euroConfidence,
+    vehicle.seriesYear && "Serie / consegna "+vehicle.seriesYear, vehicle.engine
+  ].filter(Boolean).join(" · ")));
   if (vehicle?.hypothesis) info.append(node("p", "Ipotesi · " + vehicle.hypothesis));
   if (vehicle?.note) info.append(node("p",vehicle.note));
   else if (vehicle?.conflict) info.append(node("p","Matricola associata a due modelli nel capitolato."));

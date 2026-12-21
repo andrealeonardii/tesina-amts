@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import datetime
 from math import floor
 
-from fleet import distance
+from fleet import EEV_CNG, distance
 from gtfs_report import ROME
 
 # Lettura grafica approssimata, DOI 10.3390/atmos16030293, figg. 10–12.
@@ -19,7 +19,9 @@ CURVES = {
 }
 
 
-def factors(fuel, speed):
+def factors(fuel, speed, euro=None):
+    if euro == "EEV" and fuel == "Metano (CNG)":
+        return EEV_CNG
     x = max(0, min(6, speed / 10 - 1))
     i = min(5, int(x))
 
@@ -36,7 +38,8 @@ def grid():
 
 class Estimate:
     """Finestre da 200 m, più un eventuale residuo per tratto continuo."""
-    def __init__(self, fuel, cells):
+    def __init__(self, fuel, cells, euro=None):
+        self.euro = euro
         self.fuel = fuel
         self.cells = cells
         self.total = [0.0]*4
@@ -72,7 +75,7 @@ class Estimate:
             self.dwell += self.stopped
             self.low += self.m/1000 if speed < 10 else 0
             self.high += self.m/1000 if speed > 70 else 0
-            rates = factors(self.fuel, speed)
+            rates = factors(self.fuel, speed, self.euro)
             for h, lat, lon, km in self.parts:
                 cell = self.cells[h, floor(lat/.0045), floor(lon/.00567)]
                 for i, rate in enumerate(rates):

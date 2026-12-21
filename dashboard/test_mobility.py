@@ -86,8 +86,24 @@ class EmissionTest(unittest.TestCase):
 
     def test_euro_is_independent_of_fuel(self):
         from fleet import vehicle_details
-        for bus in ("1846","2410","3410"):
+        for bus in ("1846","2410","3410","2402","4401","4406"):
             self.assertEqual(vehicle_details(bus)["euro"],"VI")
             self.assertTrue(vehicle_details(bus)["euroBasis"])
-        for bus in ("2033","2402","3403","4401","2802"):
+        for bus in ("2033","2802"):
             self.assertNotIn("euro",vehicle_details(bus))
+
+    def test_eev_catalog_and_map(self):
+        from emissions import factors
+        from fleet import vehicle_details, EEV_CNG
+        self.assertEqual(vehicle_details("3403")["euroConfidence"],"media")
+        self.assertEqual(vehicle_details("3404")["euro"],"EEV")
+        self.assertAlmostEqual(EEV_CNG[2],41.5/11)
+        for speed in [5,30,70]:
+            self.assertEqual(factors("Metano (CNG)",speed,"EEV"),EEV_CNG)
+        track=[[i*30,37+dy,15,"trip","X"] for i,dy in enumerate([0,.002,.002,.004])]
+        with patch("mobility.departures",return_value={}), patch("mobility.trip_plan",return_value=(None,False)), patch("mobility.schedule",return_value={}):
+            result=calculate(date(2026,12,11),{"3403":track})
+        km=sum(segment(a,b)[1] for a,b in zip(track,track[1:]))/1000
+        for i,rate in enumerate(EEV_CNG):
+            self.assertAlmostEqual(result["environment"]["3403"][i],km*rate,places=5)
+            self.assertAlmostEqual(sum(cell[3+i] for cell in result["grid"]),km*rate,places=5)
