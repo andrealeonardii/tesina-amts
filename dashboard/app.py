@@ -222,6 +222,84 @@ def mobility():
     return send_from_directory(WEB, "mobilita.html")
 
 
+def service_response(payload):
+    raw = json.dumps(payload,separators=(",",":"),allow_nan=False).encode()
+    if request.accept_encodings["gzip"]:
+        return Response(gzip.compress(raw,3),mimetype="application/json",
+                        headers={"Content-Encoding":"gzip","Vary":"Accept-Encoding"})
+    return Response(raw,mimetype="application/json")
+
+
+@app.get("/api/copertura")
+def service_map():
+    from service_metrics import calendar, coverage
+    dates = calendar()
+    today = datetime.now(ROME).date().isoformat()
+    day = request.args.get("day") or (today if today in dates else dates[-1] if dates else None)
+    if day not in dates:
+        abort(404)
+    from fleet import STOPS
+    compiled = WEB.parent / "service-days" / (day+".json")
+    if compiled.is_file():
+        plan = json.loads(compiled.read_text())
+        plan["stops"] = {s:STOPS[s] for p in plan["paths"] for s in p["stops"] if s in STOPS}
+        plan["shapes"] = {p["shape"]:ROUTES["shapes"][p["shape"]] for p in plan["paths"]
+                          if p["shape"] in ROUTES["shapes"]}
+    else:
+        plan = coverage(day)
+    return service_response(dict(days=dates,day=day,**plan))
+
+
+@app.get("/api/copertura/gps")
+def coverage_gps():
+    try:
+        day = date.fromisoformat(request.args.get("day",""))
+    except ValueError:
+        abort(404)
+    with connect_readonly() as db:
+        data = db.execute("SELECT metrics->'paths' FROM public.bus_dashboard_mobility WHERE report_day=%s",
+                          (day,)).fetchone()
+    lines = {}
+    for line,_,_,_,_,plan,gps in (data[0] if data else []):
+        counts = lines.setdefault(line,[0,0])
+        counts[0] += plan
+        counts[1] += gps
+    return jsonify(lines)
+
+
+pace_lock = threading.Lock()
+pace_cache = {}
+
+
+@app.get("/api/tempi")
+def service_pace():
+    from collections import defaultdict
+    from service_metrics import hourly
+    today = datetime.now(ROME).date()
+    if request.args.get("today"):
+        with pace_lock:
+            if pace_cache.get("day")!=today or time.monotonic()-pace_cache["at"]>=300:
+                tracks = defaultdict(list)
+                try:
+                    with connect_readonly() as db:
+                        db.execute("SET LOCAL statement_timeout='15s'")
+                        for bus,ms,lat,lon,trip,route in db.execute(
+                                "SELECT * FROM public.bus_dashboard_performance_fixes(%s::date)",(today,)):
+                            tracks[bus].append([ms//1000,lat,lon,trip,route])
+                except psycopg.Error:
+                    return jsonify(error="GPS di oggi non disponibili"),503
+                pace_cache.update(day=today,record=hourly(tracks),at=time.monotonic())
+            return service_response({str(today):pace_cache["record"]})
+    try:
+        with connect_readonly() as db:
+            days = {str(d):item for d,item in db.execute(
+                "SELECT report_day,metrics->'hourly' FROM public.bus_dashboard_mobility ORDER BY 1")
+                if item and item["rows"]}
+    except psycopg.Error:
+        return jsonify(error="Archivio non disponibile"),503
+    return service_response(dict(days=days,today=str(today)))
+
+
 @app.get("/api/ottimizzazione")
 def optimization_api():
     from optimization import compare
@@ -267,8 +345,8 @@ def mobility_api():
                     history_env[bus] = [a+b for a,b in zip(previous,values)]
             # Una settimana civile fino al giorno scelto, con eventuali lacune.
             rows = db.execute("""
-                SELECT report_day, (CASE WHEN report_day=%s::date THEN metrics - 'duties'
-                    ELSE metrics - 'duties' - 'grid' - 'environment' - 'paths' - 'vehicles' END)::text
+                SELECT report_day, (CASE WHEN report_day=%s::date THEN metrics - 'hourly' - 'duties'
+                    ELSE metrics - 'hourly' - 'duties' - 'grid' - 'environment' - 'paths' - 'vehicles' END)::text
                 FROM public.bus_dashboard_mobility
                 WHERE report_day BETWEEN %s::date - 6 AND %s::date ORDER BY report_day
             """, (selected, selected, selected)).fetchall()

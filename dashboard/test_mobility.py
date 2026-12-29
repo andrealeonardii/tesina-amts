@@ -139,3 +139,32 @@ class OptimizationTest(unittest.TestCase):
         self.t["km"]=125
         self.t["lines"]["A"]=125
         self.assertFalse(compare(self.days)["swaps"])
+
+
+class ServiceTest(unittest.TestCase):
+    def test_calendar_examples_and_overlap(self):
+        from service_metrics import coverage
+        d=coverage("2026-12-28")
+        self.assertEqual(len(d["paths"]),102)
+        self.assertEqual(len(d["stops"]),1398)
+        self.assertEqual(len({p["line"] for p in d["paths"]}),50)
+        self.assertEqual(sum(p["count"] for p in d["paths"]),2808)
+        self.assertEqual([p["count"] for p in d["paths"] if p["line"]=="BRT1"],[119,119])
+        self.assertEqual(sum(p["count"] for p in d["paths"] if p["line"]=="601L"),14)
+        self.assertEqual(sum(p["count"] for p in coverage("2026-12-21")["paths"]),2868)
+
+    def test_hours_split_stops_and_dedup(self):
+        from service_metrics import hourly
+        fake=dict(trips={"t":["s","X",[]]})
+        track=[[t,0,x,"t","X"] for t,x in [(3590,0),(3610,100),(3630,100),(3640,150),(3800,200)]]
+        spatial=(1,{(0,0):[(0,0,200,0,40000,200,0)]})
+        with patch("service_metrics.schedule",return_value=fake), patch("service_metrics.route_geometry",return_value=True), patch("service_metrics.index",return_value=spatial), patch("service_metrics.distance",return_value=50):
+            rows=hourly({"1":track})["rows"]
+        self.assertEqual([r[2:] for r in rows if r[1]==-1],[[50,150,1]])
+        self.assertEqual([r[2:] for r in rows if r[1]!=-1],[[10,50,1],[40,100,1]])
+
+    def test_ambiguous_projection(self):
+        from service_metrics import project
+        index=(1,{(0,0):[(0,0,10,0,100,10,0),(0,0,10,0,100,10,200)]})
+        self.assertIsNone(project([0,0,2],index))
+        self.assertEqual(project([0,0,2],index,0,20),2)
