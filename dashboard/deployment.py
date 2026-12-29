@@ -1,6 +1,7 @@
 """Crea e pubblica il pacchetto della dashboard senza credenziali persistenti."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
 APP_FILES = (
-    "app.py", "optimization.py", "fleet.py", "history.py", "gtfs_report.py", "performance.py",
+    "app.py", "service_metrics.py", "optimization.py", "fleet.py", "history.py", "gtfs_report.py", "performance.py",
     "gtfs.json", "shapes.json", "schedule.json.gz", "vehicle_catalog.json", "requirements.txt",
 )
 WEB_FILES = (
@@ -28,6 +29,12 @@ def build_package(output, vendor=None, revision=None):
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as package:
         for name in (*APP_FILES, *(f"web/{name}" for name in WEB_FILES)):
             package.write(HERE / name, name)
+        # Precalcolo per giorno di servizio con la versione GTFS del pacchetto.
+        from service_metrics import calendar, coverage
+        for day in calendar():
+            scheduled = coverage(day)
+            compact = {key:value for key,value in scheduled.items() if key not in ("stops","shapes")}
+            package.writestr(f"service-days/{day}.json",json.dumps(compact,separators=(",",":")))
         if vendor is not None:
             for file in sorted(vendor.rglob("*")):
                 relative = file.relative_to(vendor)

@@ -75,3 +75,22 @@ summary{font-weight:bold;cursor:pointer;color:#145641}
 #ottimizzazione .controls-row>div{flex:1 1 200px;min-width:0}
 #ottimizzazione .controls-row>div:last-child{flex-grow:3}
 @media(max-width:850px){#swapView,#scenarios{grid-template-columns:1fr}#scenarios button{padding:10px 14px}#scenarios strong{font-size:1.2rem}#swapMap{height:340px}}
+.top>div[hidden],#paceDateBox[hidden]{display:none}
+#tempi article+article,#tempi details{margin-top:16px}
+#tempi .controls-row>div,#copertura .controls-row>div{min-width:0;max-width:100%}
+#tempi .controls-row select,#copertura .controls-row select{max-width:100%}
+#hourChart{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:4px;margin:18px 0 10px}
+#hourChart .hourBar{background:none;border:0;border-radius:4px;padding:3px 0;display:grid;gap:6px;grid-template-rows:20px 175px 20px;align-items:center;color:#23483f;font-size:.81rem}
+.hourBar span{display:flex;align-items:end;height:100%;background:repeating-linear-gradient(to top,#dbebe6 0 1px,transparent 1px 25%);justify-content:center}
+.hourBar i{background:#16765f;width:73%;border-radius:4px 4px 0 0}
+.hourBar.few i,#hourKey span:nth-child(2):before{background:#bf781e}
+#hourChart .hourBar[aria-pressed=true]{background:#e2f4ee;box-shadow:0 0 0 2px #146653}
+#hourChart .hourBar:disabled{color:#7a8884;cursor:default;box-shadow:none}
+#hourKey{display:flex;gap:18px;flex-wrap:wrap;font-size:.82rem;color:#436058}
+#hourKey span:not(:last-child):before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:#16765f}
+#hourKey span:nth-child(2):before{background:#bf781e}
+#hourRead,#walkResult,#coverageText{background:#eaf5ef;padding:14px;border-radius:8px;font-weight:600;color:#164b3d;margin:14px 0}
+#tempi td:nth-child(2){color:#105d49;font-weight:700}
+#variant{width:min(380px,100%)}
+@media(max-width:1100px){#hourChart{grid-template-columns:repeat(12,minmax(0,1fr));row-gap:15px}#hourChart .hourBar{grid-template-rows:18px 110px 18px}}
+@media(max-width:650px){#hourChart{grid-template-columns:repeat(6,minmax(0,1fr))}#hourChart .hourBar{grid-template-rows:16px 70px 16px}#tempi .controls-row>div{flex:1 1 130px}#copertura .controls-row>div{margin:8px 0}}

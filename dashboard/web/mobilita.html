@@ -28,20 +28,46 @@
       <div><label for="band" id="bandLabel">Fascia oraria</label><select id="band"><option value="0-24">Intera giornata</option><option value="0-5">00–05 · Notte</option><option value="5-12">05–12 · Mattina</option><option value="12-18">12–18 · Pomeriggio</option><option value="18-24">18–24 · Sera</option></select></div>
     </div>
     <section id="tempi" hidden>
-      <div class="metrics" id="speed"></div>
-      <div class="columns">
-        <article><h2>Tempo di percorrenza per linea</h2><p>Seleziona una linea per confrontarla nei giorni precedenti.</p>
-         <div class="scroll"><table><thead><tr><th>Linea</th><th>min:s/km</th><th>km/h</th><th>km GPS</th></tr></thead><tbody id="lines"></tbody></table></div>
-        </article>
-        <article><h2 id="trendTitle">Ultimi sette giorni</h2><p>Una barra più lunga indica più tempo per chilometro. Il trattino indica dati assenti o meno di 1 km.</p><div id="trend"></div><h3>Fasce del giorno selezionato</h3><div id="bands"></div></article>
+      <div class="controls-row">
+        <div><label for="pacePeriod">Periodo</label><select id="pacePeriod"><option value="all">Tutto lo storico</option><option value="day">Un giorno</option><option value="week">Sette giorni</option><option value="today">Oggi · in corso</option></select></div>
+        <div id="paceDateBox" hidden><label id="paceDateLabel" for="paceDate">Giorno</label><select id="paceDate"></select></div>
+        <div><label for="paceLine">Linea</label><select id="paceLine"><option value="">Tutta la rete</option></select></div>
       </div>
-      <details><summary>Come calcoliamo minuti e secondi per km</summary><p>Tempo totale osservato diviso per la distanza GPS totale, comprese le soste fra campioni della stessa corsa. Escludiamo intervalli oltre 90 s, tempi non positivi e salti oltre 100 km/h. Spostamenti sotto 8 m contano come sosta. Ogni intervallo è attribuito all’ora di inizio. Le distanze in linea retta tra campioni possono sottostimare le curve. Il dato è aggregato sulle direzioni e non misura l’attesa del passeggero. Sotto 1 km non mostriamo il rapporto.</p></details>
+      <article class="hourPanel">
+        <h2>Quanto impiega il bus a percorrere 1 km?</h2>
+        <p id="paceIntro"></p>
+        <div id="hourChart" aria-label="Tempo medio a bordo per ora"></div>
+        <div id="hourKey"><span>Tempo medio</span><span>Campione ridotto</span><span>– Dati insufficienti</span></div>
+        <div id="hourRead" aria-live="polite"></div>
+        <button id="wholeDay">Mostra tutte le ore</button>
+      </article>
+      <article class="walkBox"><h2>Per lo stesso chilometro, a piedi o in bus?</h2>
+        <div class="controls-row"><div><label for="walk">Passo a piedi</label><select id="walk"><option value="5">5 km/h</option><option value="6">6 km/h</option></select></div>
+        <div><label for="waitMin">Attesa ipotizzata</label><select id="waitMin"></select></div></div>
+        <p id="walkResult"></p><small>Confronto sulla stessa distanza. Sono esclusi il tragitto per raggiungere la fermata e i cambi.</small></article>
+      <article><h2 id="lineHeading">Confronto tra linee</h2><p>Le linee più lente sono in alto. Seleziona una linea per vederne il grafico orario.</p>
+        <div class="scroll"><table><thead><tr><th>Linea</th><th>Tempo per 1 km</th><th>Velocità media</th><th>Corse osservate</th><th>Distanza totale</th><th>Tempo a bordo totale</th></tr></thead><tbody id="lines"></tbody></table></div>
+      </article>
+      <details><summary>Come leggere i tempi e la qualità dei dati</summary><p>Dividiamo il tempo a bordo complessivo per i km percorsi nello stesso periodo, sommando le direzioni. Includiamo code e soste della stessa corsa. Un campione è ridotto sotto 3 corse con movimento o 5 km. Una corsa che attraversa due ore conta in entrambe, una sola volta nel totale giornaliero.</p><p>Seguiamo la progressione lungo il percorso GTFS. Scartiamo posizioni ambigue o oltre 75 m dal tracciato, intervalli oltre 90 secondi, tempi non positivi e salti oltre 100 km/h. Accumuliamo gli avanzamenti quando raggiungono 8 m. Le ore sono locali. I dati del 16 e 17 dicembre 2026 includono corse ricostruite da programmi coincidenti.</p></details>
     </section>
     <section id="copertura" hidden>
-      <div class="controls-row"><div><label for="frequency">Spessore e colore dei percorsi</label><select id="frequency"><option value="plan">Frequenza programmata</option><option value="gps">Corse rilevate via GPS</option><option value="gap">Quota senza riscontro GPS</option></select></div><button id="city">Centro di Catania</button><button id="extent">Inquadra rete</button></div><p id="coverageText"></p>
-      <div id="network" aria-label="Frequenza per variante di percorso"></div><div id="legend"></div>
-      <article><h2>Varianti di percorso</h2><p id="mapHint">Seleziona un percorso per inquadrarlo e leggere la frequenza.</p><div class="scroll"><table><thead><tr><th>Linea</th><th>Da → a</th><th>Previste</th><th>Con GPS</th><th>Prev./ora</th><th>GPS/ora</th></tr></thead><tbody id="paths"></tbody></table></div></article>
-      <details><summary>Interpretazione della copertura</summary><p>Ogni tracciato rappresenta una variante GTFS. La frequenza media è il numero di partenze nella fascia diviso per le ore della fascia, anche fuori servizio. Sui tratti condivisi le varianti si sovrappongono, senza sommare le frequenze. Una corsa prevista conta una volta se identificata nel replay con almeno due intervalli GPS validi e 300 m rilevati. Il tracciato è programmato, non prova il passaggio a ogni fermata. Un dato assente può dipendere dal feed, da lacune GPS o da identificativi diversi. Le partenze vicine a mezzanotte possono essere osservate solo in parte.</p></details>
+      <div class="controls-row">
+        <div><label for="serviceDay">Data del servizio</label><select id="serviceDay"></select></div>
+        <div><label for="routeLine">Linea</label><select id="routeLine"></select></div>
+        <div><label for="variant">Variante</label><select id="variant"></select></div>
+        <label><input id="showStops" type="checkbox"> Fermate attive</label>
+        <button id="city">Centro di Catania</button><button id="extent">Inquadra rete</button>
+      </div>
+      <p id="coverageText"></p><div id="legend"></div>
+      <div id="network" aria-label="Corse programmate al giorno per linea"></div>
+      <p id="mapHint">Seleziona un tratto per vedere le linee vicine. Ingrandisci la mappa per affiancare i segmenti coincidenti.</p>
+      <article><h2>Corse programmate per linea e variante</h2><p>Lo spessore indica il totale della linea in entrambe le direzioni. Sui singoli rami passano solo le corse della variante.</p>
+        <div class="scroll"><table><thead><tr><th>Linea</th><th>Variante</th><th>Corse della linea</th><th>Corse della variante</th><th>Fermate distinte</th></tr></thead><tbody id="paths"></tbody></table></div></article>
+      <details id="gpsCheck"><summary>Confronta le partenze del giorno civile con il GPS</summary>
+        <p>Questo controllo usa le partenze tra le 00 e le 24 del giorno civile, comprese le corse del servizio precedente partite dopo mezzanotte. I totali possono differire dalla mappa. Una corsa senza riscontro GPS potrebbe essere passata durante una lacuna del feed.</p>
+        <p id="gpsNote"></p><div class="scroll"><table><thead><tr><th>Linea</th><th>Partenze previste</th><th>Con GPS</th><th>Senza riscontro</th></tr></thead><tbody id="gpsRows"></tbody></table></div>
+      </details>
+      <details><summary>Origine dei dati e copertura</summary><p>Ogni corsa programmata conta una volta nel giorno di servizio GTFS, comprese le partenze dopo la mezzanotte indicate oltre le 24. Le fermate sono contate per codice. Clicca su una fermata per conoscere tutte le linee che la servono. La mappa descrive il servizio previsto, senza garantire il passaggio effettivo.</p></details>
     </section>
     <section id="ottimizzazione" hidden>
       <h2>Ottimizzazione della flotta</h2>

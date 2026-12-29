@@ -5,7 +5,7 @@ const dateLabel = iso => iso.split("-").reverse().join("/");
 const clock = ts => new Date(ts*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Rome"});
 const order = (a,b) => a.localeCompare(b,"it",{numeric:true});
 const span = () => el("band").value.split("-").map(Number);
-const selected = line => !el("line").value || el("line").value === line;
+
 const sections = ["tempi","copertura","ambiente","emissioni","ottimizzazione"];
 let data, map, layer, serial=0;
 function node(tag,text) {
@@ -34,102 +34,250 @@ function cards(id,values) {
     return box;
   }));
 }
-function total(points, [a,b]=span()) {
-  let seconds=0, metres=0, intervals=0;
-  for (const [line,h,dt,m,n] of points) {
-    if (!selected(line) || h<a || h>=b) continue;
-    seconds+=dt; metres+=m; intervals+=n;
-  }
-  const km=metres/1000;
-  return {km, intervals, pace: km>=1 ? seconds/km : null, speed: km>=1 ? 3600*km/seconds : null};
+let archive,live,service,activeHour=-1,paceRequest=0,mapRequest=0;
+const timeText=n=>n==null?"Dati insufficienti":Math.floor(Math.round(n)/60)+" min "+String(Math.round(n)%60).padStart(2,"0")+" s";
+const hourName=h=>String(h).padStart(2,"0")+":00";
+const currentTab=()=>sections.find(id=>location.hash==="#"+id)||"tempi";
+function options(id,values,first) {
+  const box=el(id),old=box.value;
+  box.replaceChildren(...(first?[new Option(first,"")]:[]),...values.map(([k,v])=>new Option(v,k)));
+  if ([...box.options].some(o=>o.value===old)) box.value=old;
 }
-function pace(value) {
-  if (!value) return "—";
-  const sec=Math.round(value);
-  return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+async function getMetrics(url) {
+  const response=await fetch(url,{signal:AbortSignal.timeout(45000)});
+  if (!response.ok) throw new Error();
+  return response.json();
 }
-function bars(id,rows) {
-  const max=Math.max(1,...rows.map(r=>r[1]||0));
-  el(id).replaceChildren(...rows.map(([label,val,hint])=>{
-    const bar=node("div"), track=node("span"), fill=node("i");
-    track.className="track";
-    fill.style.width=(100*(val||0)/max)+"%";
-    track.append(fill); bar.title=hint||"";
-    bar.append(node("span",label),track,node("b",pace(val)));
-    return bar;
-  }));
+async function loadPace() {
+  const id=++paceRequest,mode=el("pacePeriod").value;
+  el("status").textContent="Lettura dei tempi di viaggio…";
+  try {
+    archive??=await getMetrics("/api/tempi");
+    if (mode==="today") live=await getMetrics("/api/tempi?today=1");
+    if (id!==paceRequest||currentTab()!=="tempi") return;
+    const days=Object.keys(archive.days).sort().reverse();
+    options("paceDate",days.map(d=>[d,dateLabel(d)]));
+    el("paceDateBox").hidden=!["day","week"].includes(mode);
+    el("paceDateLabel").textContent=mode==="week"?"Settimana fino al":"Giorno";
+    const end=el("paceDate").value;
+    const records=mode==="today"?live:archive.days;
+    const dates=Object.keys(records).sort().filter(d=>mode==="today"||mode==="all"||d===end||
+      (mode==="week"&&d<=end&&Date.parse(end)-Date.parse(d)<7*86400000));
+    const rows=dates.flatMap(d=>records[d].rows);
+    const last=Math.max(0,...dates.map(d=>records[d].last));
+    const range=dates.length?dateLabel(dates[0])+(dates.length>1?" – "+dateLabel(dates.at(-1)):""):"Nessuna data";
+    el("status").textContent=range+" · "+dates.length+(dates.length===1?" giorno disponibile":" giorni disponibili")+(mode==="week"?" su 7":"")+
+      (last?" · Ultimo GPS valido "+new Date(last*1000).toLocaleString("it-IT",{timeZone:"Europe/Rome",dateStyle:"short",timeStyle:"short"}):" · Dati insufficienti")+
+      (mode==="today"?" · Aggiornamento ogni 5 minuti":" · Sono incluse anche giornate parziali.");
+    options("paceLine",[...new Set(rows.map(r=>r[0]))].sort(order).map(l=>[l,l]),"Tutta la rete");
+    drawHours(rows);
+  } catch {
+    if (currentTab()==="tempi"&&id===paceRequest) {
+      drawHours([]);
+      el("status").replaceChildren(node("span","Tempi non disponibili. "),button("Riprova",loadPace));
+    }
+  }
 }
-function renderPace() {
-  const v=total(data.pace);
-  cards("speed",[["Tempo medio · min:s/km",pace(v.pace)],["Velocità media",v.speed ? fmt(v.speed)+" km/h":"—"],["Distanza osservata",fmt(v.km)+" km"]]);
-  el("lines").replaceChildren();
-  const lines=[...new Set(data.pace.map(r=>r[0]))].filter(selected);
-  const items=lines.map(line=>[line,total(data.pace.filter(r=>r[0]===line))])
-    .filter(([,v])=>v.intervals).sort((a,b)=>b[1].pace-a[1].pace);
-  for (const [line,x] of items) {
-    row("lines",[button(line,()=>{el("line").value=line;render();}),pace(x.pace),x.speed?fmt(x.speed):"—",fmt(x.km)]);
+function drawHours(rows) {
+  const line=el("paceLine").value;
+  const stats=(hour,filter=line)=>{
+    let sec=0,m=0,n=0;
+    for (const [l,h,t,d,count] of rows) if (h===hour&&(!filter||filter===l)) {sec+=t;m+=d;n+=count;}
+    const km=m/1000;
+    return {km,sec,n,pace:km&&sec?sec/km:null,small:n<3||km<5};
+  };
+  const hours=Array.from({length:24},(_,h)=>stats(h)),day=stats(-1);
+  const max=Math.max(60,...hours.map(v=>v.pace||0));
+  const usable=hours.map((v,h)=>({...v,h})).filter(v=>v.pace&&!v.small).sort((a,b)=>b.pace-a.pace);
+  const scope=line?"Linea "+line:"Tutta la rete";
+  el("paceIntro").textContent=scope+" · "+(day.pace?"In media "+timeText(day.pace)+" per km"+(day.small?" (campione ridotto)":"")+". ":"Dati insufficienti. ")+
+    (usable.length>1?"L’ora più lenta inizia alle "+hourName(usable[0].h)+" con "+timeText(usable[0].pace)+" per km. ":"")+"Più alta è la barra, più tempo serve. 4′18″ significa 4 minuti e 18 secondi. Seleziona un’ora per i dettagli.";
+  const graph=el("hourChart");
+  graph.replaceChildren();
+  hours.forEach((v,h)=>{
+    const b=button("",()=>{activeHour=h;detail();});
+    b.className="hourBar"+(v.small?" few":"");
+    b.disabled=!v.pace;
+    b.title=hourName(h)+" – "+hourName(h+1)+" · "+timeText(v.pace)+(v.pace&&v.small?" · campione ridotto":"");
+    b.setAttribute("aria-label",b.title);
+    const fill=node("i"),slot=node("span");
+    fill.style.height=(100*v.pace/max)+"%";
+    slot.append(fill);
+    b.append(node("small",v.pace?Math.floor(Math.round(v.pace)/60)+"′"+String(Math.round(v.pace)%60).padStart(2,"0")+"″":"–"),slot,node("b",String(h).padStart(2,"0")));
+    graph.append(b);
+  });
+  function detail(){
+    const v=activeHour<0?day:hours[activeHour];
+    const label=activeHour<0?"Tutte le ore":hourName(activeHour)+" – "+hourName(activeHour+1);
+    [...graph.children].forEach((b,h)=>b.setAttribute("aria-pressed",String(h===activeHour)));
+    el("wholeDay").hidden=activeHour<0;
+    el("hourRead").textContent=label+" · "+timeText(v.pace)+(v.pace?" per km · "+fmt(v.km)+" km osservati · "+fmt(v.n,0)+" corse"+(v.small?" · Campione ridotto":""):"");
+    const walk=3600/Number(el("walk").value),bus=v.pace+Number(el("waitMin").value)*60;
+    const delta=Math.round(walk)-Math.round(bus);
+    el("walkResult").textContent=v.pace?"A piedi "+timeText(walk)+" · Bus con attesa "+timeText(bus)+". "+
+      (delta?(delta>0?"In bus":"A piedi")+" risparmi "+timeText(Math.abs(delta))+".":"Stesso tempo."):"Dati insufficienti per il confronto.";
+    el("lineHeading").textContent="Tempi per linea · "+label;
+    el("lines").replaceChildren();
+    const list=[...new Set(rows.map(r=>r[0]))].filter(l=>!line||l===line).map(l=>[l,stats(activeHour,l)]).filter(([,x])=>x.sec).sort((a,b)=>b[1].pace-a[1].pace);
+    for (const [l,x] of list) row("lines",[button(l,()=>{el("paceLine").value=l;loadPace();el("tempi").scrollIntoView();}),
+      timeText(x.pace)+(x.pace&&x.small?" · Pochi dati":""),x.pace?fmt(3600/x.pace)+" km/h":"—",fmt(x.n,0),fmt(x.km)+" km",fmt(x.sec/60)+" min"]);
+    if (!list.length) row("lines",["Dati insufficienti"]);
   }
-  if (!items.length) row("lines",["Nessun dato","—","—","—"]);
-  el("trendTitle").textContent=(el("line").value || "Tutta la rete")+" · 7 giorni in min:s/km";
-  const week=[];
-  for (let i=6;i>=0;i--) {
-    const date=new Date(Date.parse(data.day)-i*86400000);
-    const key=date.toISOString().slice(0,10), rec=data.week[key];
-    const label=date.toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit",timeZone:"UTC"});
-    week.push([label,rec?total(rec.pace).pace:null,rec?clock(rec.first)+" – "+clock(rec.last):"Senza dati"]);
-  }
-  bars("trend",week);
-  bars("bands",[[0,5],[5,12],[12,18],[18,24]].map(([a,b])=>[a+" – "+b+" h",total(data.pace,[a,b]).pace]));
+  el("wholeDay").onclick=()=>{activeHour=-1;detail();};
+  el("walk").onchange=el("waitMin").onchange=detail;
+  detail();
 }
-const colors=["#7b8690","#4d76b0","#138881","#bf620d","#8c2848"];
-function renderMap() {
-  const [a,b]=span(),mode=el("frequency").value;
-  const paths=new Map();
-  for (const [line,shape,h,start,end,plan,gps] of data.paths) {
-    if (!selected(line)||h<a||h>=b) continue;
-    const k=JSON.stringify([line,shape,start,end]);
-    const v=paths.get(k)||{line,shape,start,end,plan:0,gps:0};
-    v.plan+=plan;v.gps+=gps;paths.set(k,v);
+for (let n=0;n<=30;n++) el("waitMin").add(new Option(n+" min",n));
+for (const id of ["paceLine","paceDate","pacePeriod"]) el(id).onchange=()=>{activeHour=-1;loadPace();};
+setInterval(()=>{if (currentTab()==="tempi"&&el("pacePeriod").value==="today"&&!document.hidden) loadPace();},300000);
+const widths=[1,3,5,7,9], inks=["#526574","#2677a6","#00846e","#b55b0b","#93285a"];
+async function loadService(){
+  const id=++mapRequest,day=el("serviceDay").value;
+  el("status").textContent="Lettura del calendario GTFS…";
+  try {
+    if (!service||service.day!==day) {
+      const result=await getMetrics("/api/copertura"+(day?"?day="+day:""));
+      if (id!==mapRequest||currentTab()!=="copertura") return;
+      service=result;
+    }
+    options("serviceDay",service.days.map(d=>[d,dateLabel(d)]));
+    el("serviceDay").value=service.day;
+    options("routeLine",[...new Set(service.paths.map(p=>p.line))].sort(order).map(l=>[l,l]),"Tutta la rete");
+    el("status").textContent="GTFS · Calendario dal "+dateLabel(service.days[0])+" al "+dateLabel(service.days.at(-1))+" · "+
+      (service.conflict?"Calendari discordanti. Conteggi sospesi.":service.versions.length>1?"Programmi coincidenti nelle versioni "+service.versions.join(" e ")+". Conteggiata solo la "+service.versions.at(-1)+".":"Versione "+service.versions[0]);
+    renderMap();
+  } catch {
+    if (id===mapRequest&&currentTab()==="copertura") {
+      layer?.clearLayers();el("paths").replaceChildren();el("coverageText").textContent="";
+      el("status").replaceChildren(node("span","Calendario non disponibile. "),button("Riprova",loadService));
+    }
   }
-  if (!map && window.L) {
-    map=L.map("network",{preferCanvas:true}).setView([37.5,15.08],12);
+}
+let gpsSerial=0;
+async function checkService(){
+  const stamp=++gpsSerial;
+  el("gpsRows").replaceChildren();
+  if(!service||!el("gpsCheck").open) return;
+  el("gpsNote").textContent="Lettura riscontri GPS…";
+  try{
+    const rows=await getMetrics("/api/copertura/gps?day="+service.day);
+    if(stamp!==gpsSerial) return;
+    const line=el("routeLine").value;
+    const list=Object.keys(rows).filter(l=>!line||l===line).sort(order);
+    el("gpsNote").textContent=list.length?"Tutte le varianti della linea · Almeno due intervalli GPS validi e 300 m osservati per corsa.":"Nessun confronto GPS archiviato per questa selezione.";
+    for(const l of list){
+      const [n,k]=rows[l];
+      row("gpsRows",[l,n,k,fmt((n-k)*100/n)+"%"]);
+    }
+  }catch{if(stamp===gpsSerial)el("gpsNote").textContent="Riscontri GPS non disponibili.";}
+}
+el("gpsCheck").ontoggle=checkService;
+function renderMap(){
+  if (!service) return;
+  checkService();
+  const {paths,shapes,stops}=service, totals=new Map(),served=new Map();
+  for (const p of paths) {
+    totals.set(p.line,(totals.get(p.line)||0)+p.count);
+    for(const code of p.stops){
+      if(!served.has(code)) served.set(code,new Set());
+      served.get(code).add(p.line);
+    }
+  }
+  const route=el("routeLine").value;
+  const list=paths.filter(p=>!route||p.line===route).sort((a,b)=>order(a.line,b.line)||b.count-a.count);
+  const title=p=>p.line+" · "+p.start+" → "+p.end;
+  options("variant",list.map(p=>[p.line+"-"+p.shape,title(p)+" ("+p.count+")"]),"Tutte le varianti");
+  const variant=el("variant").value;
+  const entries=list.filter(p=>!variant||variant===p.line+"-"+p.shape);
+  const active=new Set(entries.flatMap(p=>p.stops));
+  el("coverageText").textContent=new Set(entries.map(p=>p.line)).size+" linee · "+entries.length+" tracciati · "+fmt(entries.reduce((n,p)=>n+p.count,0),0)+" corse programmate · "+fmt(active.size,0)+" fermate distinte";
+  if(!map&&window.L){
+    map=L.map("network",{preferCanvas:true,zoomAnimation:false}).setView([37.5,15.08],12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
     layer=L.featureGroup().addTo(map);
   }
-  if (!map) el("network").textContent="Cartografia non disponibile. Consulta i valori in tabella.";
-  map?.invalidateSize(); layer?.clearLayers();
-  el("city").disabled=!map;
-  el("city").onclick=()=>map.setView([37.511,15.083],14);
-  el("extent").onclick=()=>map.fitBounds(layer.getBounds(),{padding:[12,12]});
-  const entries=[...paths.values()];
-  let scheduled=0, detected=0;
-  for (const p of entries) {
-    scheduled+=p.plan;detected+=p.gps;
-    const value=mode==="gap" ? (p.plan-p.gps)/p.plan : p[mode]/(b-a);
-    const levels=mode==="gap"?[0,.25,.5,.75]:[0,1,2,4];
-    p.level=value===0 ? 0 : levels.filter(x=>value>=x).length;
+  if(!map) el("network").textContent="Cartografia non disponibile. Consulta i valori in tabella.";
+  map?.invalidateSize();layer?.clearLayers();el("paths").replaceChildren();
+  const drawn=[];
+  // Raggruppa segmenti coincidenti anche se percorsi in direzioni opposte.
+  const shared=new Map();
+  function edge(a,b) {
+    const u=a.join(","),v=b.join(",");
+    return u<v?u+"|"+v:v+"|"+u;
   }
-  el("coverageText").textContent=entries.length ? scheduled+" partenze previste · "+detected+" con riscontro GPS. Un’assenza non dimostra una cancellazione." : "Nessuna partenza GTFS nella selezione.";
-  el("paths").replaceChildren();
-  for (const p of entries.sort((x,y)=>y.level-x.level||order(x.line,y.line))) {
-    const name=p.start+" → "+p.end, points=data.shapes[p.shape];
-    let path;
-    if (map && points?.length) {
-      const tip=node("div");
-      tip.append(node("b","Linea "+p.line),node("div",name),node("div",p.gps+" su "+p.plan+" corse con riscontro GPS"),node("div",fmt(p.plan/(b-a),2)+" previste/ora · "+fmt(p.gps/(b-a),2)+" rilevate/ora"));
-      path=L.polyline(points,{color:colors[p.level],weight:2+2*p.level,opacity:.8,dashArray:p.level?null:"4 5"}).bindPopup(tip).addTo(layer);
+  for(const p of entries) {
+    const pts=shapes[p.shape]||[];
+    for(let i=1;i<pts.length;i++){
+      const k=edge(pts[i-1],pts[i]);
+      if(!shared.has(k)) shared.set(k,new Set());
+      shared.get(k).add(p.line);
     }
-    const focus=button(p.line,()=>{map.fitBounds(path.getBounds(),{padding:[25,25]});path.bringToFront().openPopup();});
-    focus.disabled=!path;
-    row("paths",[focus,name,p.plan,p.gps,fmt(p.plan/(b-a),2),fmt(p.gps/(b-a),2)]);
   }
+  function separate(){
+    if(!map || map.getZoom()<14) {
+      for(const x of drawn) x.path.setLatLngs(shapes[x.p.shape]);
+      return;
+    }
+    for(const {p,path} of drawn){
+      const pts=shapes[p.shape];
+      path.setLatLngs(pts.map((pt,i)=>{
+        const next=pts[i+1]||pts[i-1],lines=shared.get(edge(pt,next));
+        if(!lines||lines.size<2) return pt;
+        const names=[...lines].sort(order),idx=names.indexOf(p.line);
+        const here=map.project(pt),other=map.project(next);
+        const dx=other.x-here.x,dy=other.y-here.y;
+        const shift=(idx-(names.length-1)/2)*7*(pt.join(",")<next.join(",")?1:-1)/(Math.hypot(dx,dy)||1);
+        return map.unproject(L.point(here.x-dy*shift,here.y+dx*shift));
+      }));
+    }
+  }
+  if(map){
+    if(map.amtsSeparate) map.off("zoomend",map.amtsSeparate);
+    map.amtsSeparate=separate;
+    map.on("zoomend",separate);
+  }
+  function focus(p,path,at){
+    drawn.forEach(x=>x.path.setStyle({opacity:x.path===path?1:.34}));
+    path.bringToFront();
+    const box=node("div");
+    box.append(node("strong",title(p)),node("p",totals.get(p.line)+" corse sulla linea · "+p.count+" su questa variante"));
+    if(at){
+      const xy=map.latLngToLayerPoint(at);
+      const others=[...new Set(drawn.filter(x=>x.p.line!==p.line&&x.path.closestLayerPoint(xy)?.distance<=7).map(x=>x.p.line))].sort(order);
+      if(others.length) box.append(node("div","Altre linee vicine · "+others.join(", ")));
+    } else map.fitBounds(path.getBounds(),{padding:[24,24]});
+    L.popup().setLatLng(at||path.getCenter()).setContent(box).openOn(map);
+  }
+  for(const p of entries){
+    const count=totals.get(p.line),i=[20,50,100,200].filter(n=>count>n).length;
+    let path;
+    if(map&&shapes[p.shape]?.length){
+      path=L.polyline(shapes[p.shape],{color:inks[i],weight:widths[i],opacity:.82}).addTo(layer);
+      drawn.push({p,path});
+      path.on("click",event=>focus(p,path,event.latlng));
+    }
+    const b=button(p.line,()=>{focus(p,path);el("network").scrollIntoView({block:"center"});});
+    b.disabled=!path;
+    row("paths",[b,p.start+" → "+p.end,count,p.count,p.stops.length]);
+  }
+  if(map&&el("showStops").checked) for(const code of active){
+    if(!stops[code]) continue;
+    const [name,lat,lon]=stops[code],lines=[...served.get(code)].sort(order);
+    L.circleMarker([lat,lon],{radius:4,color:"#183831",weight:1.5,fillColor:"white",fillOpacity:1})
+      .bindPopup(node("div",name+" · "+code+" · "+lines.length+" linee · "+lines.join(", "))).addTo(layer);
+  }
+  el("city").disabled=!map;el("city").onclick=()=>map.setView([37.511,15.083],14,{animate:false});
   el("extent").disabled=!layer?.getBounds().isValid();
-  if (!el("extent").disabled) el("extent").onclick();
-  const labels=mode==="gap"?["0%","<25%","25–<50%","50–<75%","≥75%"]:["0","<1","1–<2","2–<4","≥4"];
-  el("legend").replaceChildren(node("b",mode==="gap"?"Senza GPS":"Corse/ora"),...labels.map((v,i)=>{
-    const x=node("span"),key=node("i");key.style.background=colors[i];key.style.height=(2+i*2)+"px";x.append(key,v);return x;
+  el("extent").onclick=()=>{map.closePopup();drawn.forEach(x=>x.path.setStyle({opacity:.82}));map.fitBounds(layer.getBounds(),{padding:[14,14],animate:false});};
+  if(!el("extent").disabled) el("extent").onclick();
+  separate();
+  el("legend").replaceChildren(node("b","Corse al giorno per linea"),...["1–20","21–50","51–100","101–200","201+"].map((v,i)=>{
+    const x=node("span"),key=node("i");key.style.background=inks[i];key.style.height=widths[i]+"px";x.append(key,v+" · "+widths[i]+" px");return x;
   }));
 }
+el("serviceDay").onchange=loadService;
+el("routeLine").onchange=()=>{el("variant").value="";renderMap();};
+el("showStops").onchange=el("variant").onchange=renderMap;
 // VTT-CR-00544-19, tabella 1. g/km allo scarico per CO2, CO, NOx e PM.
 const factors=new Map([["Gasolio",[1117,.14,.10,.017]],["Metano (CNG)",[1068,.53,.09,.025]],["Elettrico",[0,0,0,0]]]);
 const classLabel=info=>info?.euro==="EEV"?"EEV":info?.euro?"Euro "+info.euro:"Ignota";
@@ -291,22 +439,26 @@ function renderEnvironment() {
   if (!chosen.length) row("chosen",["Nessun mezzo","—","—","—","—"]);
 }
 function render() {
-  if (!data) return;
-  const tab=sections.find(id=>location.hash==="#"+id)||"tempi";
+  const tab=currentTab();
+  const special=tab==="tempi"||tab==="copertura";
+  el("day").parentElement.hidden=special;
+  if (!special&&!data) {loadDay(new URLSearchParams(location.search).get("day"));return;}
+  el("body").hidden=false;
   for (const id of sections) el(id).hidden=id!==tab;
   for (const a of el("tabs").children) {
     if (a.hash==="#"+tab) a.setAttribute("aria-current","page");
     else a.removeAttribute("aria-current");
   }
-  el("filters").hidden=tab==="ambiente" || tab==="ottimizzazione";
+  el("filters").hidden=tab!=="emissioni";
+  if (tab==="tempi") return loadPace();
+  if (tab==="copertura") return loadService();
   el("line").parentElement.hidden=tab==="emissioni";
   el("bandLabel").textContent=tab!=="copertura"?"Ora GPS":"Partenza GTFS";
   el("day").disabled=false;
   el("status").textContent=data.dayStatus;
   if (tab==="ottimizzazione") renderOptimization();
   if (tab==="emissioni") renderGrid();
-  if (tab==="tempi") renderPace();
-  if (tab==="copertura") renderMap();
+
   if (tab==="ambiente") {renderEnvironment();renderCatalog();}
 }
 async function loadDay(day) {
@@ -348,7 +500,7 @@ for (const n of [0,10,20,50,100]) {
 }
 for (let h=0;h<24;h++) el("band").add(new Option(String(h).padStart(2,"0")+":00 – "+String(h+1).padStart(2,"0")+":00",h+"-"+(h+1)));
 el("day").onchange=()=>loadDay(el("day").value);
-for (const id of ["line","band","frequency"]) el(id).onchange=render;
+el("band").onchange=render;
 if (new URLSearchParams(location.search).get("period")==="all") el("period").value="all";
 function updateLocation() {
   const query=new URLSearchParams({day:data.day});
@@ -362,4 +514,4 @@ el("lookup").oninput=renderCatalog;
 el("level").onchange=renderCatalog;
 el("share").oninput=renderEnvironment;
 window.addEventListener("hashchange",render);
-loadDay(new URLSearchParams(location.search).get("day"));
+render();
