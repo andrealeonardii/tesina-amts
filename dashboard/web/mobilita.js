@@ -266,7 +266,7 @@ function renderMap(){
   if(!el("extent").disabled) el("extent").onclick();
   separate();
   el("legend").replaceChildren(node("b","Corse al giorno per linea"),...["1–20","21–50","51–100","101–200","201+"].map((v,i)=>{
-    const x=node("span"),key=node("i");key.style.background=inks[i];key.style.height=widths[i]+"px";x.append(key,v+" · "+widths[i]+" px");return x;
+    const x=node("span"),key=node("i");key.style.background=inks[i];key.style.height=widths[i]+"px";x.append(key,v);return x;
   }));
 }
 el("serviceDay").onchange=loadService;
