@@ -41,10 +41,6 @@
         <div id="hourRead" aria-live="polite"></div>
         <button id="wholeDay">Mostra tutte le ore</button>
       </article>
-      <article class="walkBox"><h2>Per lo stesso chilometro, a piedi o in bus?</h2>
-        <div class="controls-row"><div><label for="walk">Passo a piedi</label><select id="walk"><option value="5">5 km/h</option><option value="6">6 km/h</option></select></div>
-        <div><label for="waitMin">Attesa ipotizzata</label><select id="waitMin"></select></div></div>
-        <p id="walkResult"></p><small>Confronto sulla stessa distanza. Sono esclusi il tragitto per raggiungere la fermata e i cambi.</small></article>
       <article><h2 id="lineHeading">Confronto tra linee</h2><p>Le linee più lente sono in alto. Seleziona una linea per vederne il grafico orario.</p>
         <div class="scroll"><table><thead><tr><th>Linea</th><th>Tempo per 1 km</th><th>Velocità media</th><th>Corse osservate</th><th>Distanza totale</th><th>Tempo a bordo totale</th></tr></thead><tbody id="lines"></tbody></table></div>
       </article>
@@ -107,22 +103,18 @@
     <section id="ambiente" hidden>
       <div class="controls-row">
         <div><label for="period">Periodo della simulazione</label><select id="period"><option value="day">Giorno selezionato</option><option value="all">Intero storico</option></select></div>
-        <div><label for="reliability">Alimentazioni incluse</label><select id="reliability"><option value="all">Confermate e da fonti secondarie</option><option value="confirmed">Solo confermate</option></select></div>
-        <div><label for="method">Metodo</label><select id="method"><option value="speed">Velocità GPS · EEV fissi</option><option value="fixed">Fattori fissi · VTT</option></select></div>
-        <div><label for="euroFilter">Classe dei termici</label><select id="euroFilter"><option value="all">Tutti · VI ipotizzata se ignota</option><option value="series">Solo Euro VI attribuita</option><option value="eev">Solo EEV stimata</option></select></div>
-        <div><label for="strategy">Priorità di sostituzione</label><select id="strategy"><option value="0">CO₂</option><option value="2">NOx</option><option value="3">Particolato</option><option value="centre">NOx in centro</option><option value="mix">Bilanciata</option><option value="oldest">Classe più vecchia</option></select></div>
       </div>
       <article><h2>Quanto conosciamo della flotta?</h2><p id="euroSummary"></p><p id="speedSummary"></p></article>
       <article><h2>Quanti autobus termici sostituire?</h2>
       <div class="slider"><input id="share" type="range" min="0" max="100" step="1" value="20" aria-label="Percentuale di mezzi termici da convertire"><output id="percent" for="share"></output></div>
       <div id="presets"></div><p id="scope"></p></article>
       <div class="metrics" id="climate"></div>
-      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Fattori fissi</th><th>GPS + EEV fissi</th><th>Base scelta</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>I due metodi usano campioni e cicli di guida diversi. Lo scarto fra loro non quantifica il solo effetto del traffico. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole da verificare.</p></article>
+      <article><h2>Emissioni stimate allo scarico</h2><div class="scroll"><table><thead><tr><th>Indicatore</th><th>Fattori fissi</th><th>Stima attuale · GPS + EEV fissi</th><th>Scenario</th><th>Evitate</th><th>Riduzione</th></tr></thead><tbody id="pollutants"></tbody></table></div><p>I due metodi usano campioni e cicli di guida diversi. Lo scarto fra loro non quantifica il solo effetto del traffico. Sono escluse produzione di energia e batterie, usura di freni e gomme e matricole da verificare.</p></article>
       <div class="columns">
         <article><h2>Composizione osservata</h2><table><thead><tr><th>Alimentazione</th><th>Bus</th><th>km GPS</th></tr></thead><tbody id="fuels"></tbody></table></article>
-        <article><h2>Mezzi nello scenario</h2><p>La priorità per classe seleziona prima gli EEV, poi gli Euro VI e infine le classi ignote. A parità di classe precede il mezzo con più CO₂ stimata. Le percorrenze restano uguali. La strategia bilanciata pesa allo stesso modo le quote di CO₂, NOx e PM. Il centro è approssimato da un raggio di 1 km da piazza Duomo.</p><div class="scroll"><table><thead><tr><th>Bus</th><th>Alimentazione</th><th>Classe</th><th>km</th><th>kg CO₂</th></tr></thead><tbody id="chosen"></tbody></table></div></article>
+        <article><h2>Mezzi nello scenario</h2><p>I mezzi sono ordinati per CO₂ evitabile, a parità di percorrenza.</p><div class="scroll"><table><thead><tr><th>Bus</th><th>Alimentazione</th><th>Classe</th><th>km</th><th>kg CO₂</th></tr></thead><tbody id="chosen"></tbody></table></div></article>
       </div>
-      <article><h2>Confronto a parità di mezzi sostituiti</h2><div class="scroll"><table><thead><tr><th>Priorità</th><th>CO₂ evitata (kg)</th><th>NOx evitati (g)</th><th>PM evitato (g)</th><th>NOx evitati in centro (g)</th></tr></thead><tbody id="comparison"></tbody></table></div></article>
+      <article><h2>Confronto a parità di mezzi sostituiti</h2><p>La priorità per classe seleziona prima gli EEV, poi gli Euro VI e infine le classi ignote. A parità di classe precede il mezzo con più CO₂ stimata. Le percorrenze restano uguali. La strategia bilanciata pesa allo stesso modo le quote di CO₂, NOx e PM. Il centro è approssimato da un raggio di 1 km da piazza Duomo.</p><div class="scroll"><table><thead><tr><th>Priorità</th><th>CO₂ evitata (kg)</th><th>NOx evitati (g)</th><th>PM evitato (g)</th><th>NOx evitati in centro (g)</th></tr></thead><tbody id="comparison"></tbody></table></div></article>
       <article id="catalogPanel">
         <h2>Catalogo delle matricole</h2>
         <p id="confidenceSummary"></p>

@@ -112,10 +112,6 @@ function drawHours(rows) {
     [...graph.children].forEach((b,h)=>b.setAttribute("aria-pressed",String(h===activeHour)));
     el("wholeDay").hidden=activeHour<0;
     el("hourRead").textContent=label+" · "+timeText(v.pace)+(v.pace?" per km · "+fmt(v.km)+" km osservati · "+fmt(v.n,0)+" corse"+(v.small?" · Campione ridotto":""):"");
-    const walk=3600/Number(el("walk").value),bus=v.pace+Number(el("waitMin").value)*60;
-    const delta=Math.round(walk)-Math.round(bus);
-    el("walkResult").textContent=v.pace?"A piedi "+timeText(walk)+" · Bus con attesa "+timeText(bus)+". "+
-      (delta?(delta>0?"In bus":"A piedi")+" risparmi "+timeText(Math.abs(delta))+".":"Stesso tempo."):"Dati insufficienti per il confronto.";
     el("lineHeading").textContent="Tempi per linea · "+label;
     el("lines").replaceChildren();
     const list=[...new Set(rows.map(r=>r[0]))].filter(l=>!line||l===line).map(l=>[l,stats(activeHour,l)]).filter(([,x])=>x.sec).sort((a,b)=>b[1].pace-a[1].pace);
@@ -124,10 +120,8 @@ function drawHours(rows) {
     if (!list.length) row("lines",["Dati insufficienti"]);
   }
   el("wholeDay").onclick=()=>{activeHour=-1;detail();};
-  el("walk").onchange=el("waitMin").onchange=detail;
   detail();
 }
-for (let n=0;n<=30;n++) el("waitMin").add(new Option(n+" min",n));
 for (const id of ["paceLine","paceDate","pacePeriod"]) el(id).onchange=()=>{activeHour=-1;loadPace();};
 setInterval(()=>{if (currentTab()==="tempi"&&el("pacePeriod").value==="today"&&!document.hidden) loadPace();},300000);
 const widths=[1,3,5,7,9], inks=["#526574","#2677a6","#00846e","#b55b0b","#93285a"];
@@ -321,8 +315,7 @@ function renderGrid() {
 }
 function scenario(fleet,share) {
   const env=el("period").value==="all"?data.historyEnvironment:data.environment;
-  const dynamic=el("method").value==="speed";
-  const fixed=[0,0,0,0], varying=[0,0,0,0];
+  const fixed=[0,0,0,0];
   let low=0, high=0, thermalKm=0, seconds=0, dwell=0;
   const groups=new Map(), candidates=[], baseline=[0,0,0,0], saved=[0,0,0,0];
   let km=0, known=0;
@@ -341,28 +334,27 @@ function scenario(fleet,share) {
     const emissions=factor.map((n,i)=>{
       const fixedGrams=euro==="EEV"?v[i]:n*distance;
       fixed[i]+=fixedGrams;
-      varying[i]+=v[i];
-      const grams=dynamic?v[i]:fixedGrams;
-      baseline[i]+=grams;
-      return grams;
+      baseline[i]+=v[i];
+      return v[i];
     });
-    candidates.push({bus,fuel,euro,distance,emissions,centre:(dynamic||euro==="EEV")?v[6]:v[9]*factor[2]});
+    candidates.push({bus,fuel,euro,distance,emissions,centre:v[6]});
   }
   const score=(v,key)=>key==="oldest"?({EEV:2,VI:1}[v.euro]||0):key==="centre"?v.centre:key==="mix"?
     [0,2,3].reduce((n,i)=>n+v.emissions[i]/(baseline[i]||1),0):v.emissions[key];
   const choose=key=>[...candidates].sort((a,b)=>score(b,key)-score(a,key)||b.emissions[0]-a.emissions[0]||order(a.bus,b.bus))
     .slice(0,Math.round(candidates.length*share/100));
-  const chosen=choose(el("strategy").value);
+  const chosen=choose("0");
   for (const v of chosen) v.emissions.forEach((g,i)=>saved[i]+=g);
   el("comparison").replaceChildren();
-  for (const option of el("strategy").options) {
-    const list=choose(option.value);
+  const priorities=[["0","CO₂"],["2","NOx"],["3","Particolato"],["centre","NOx in centro"],["mix","Bilanciata"],["oldest","Classe più vecchia"]];
+  for (const [key,label] of priorities) {
+    const list=choose(key);
     const sum=i=>list.reduce((n,v)=>n+v.emissions[i],0);
-    row("comparison",[option.text,fmt(sum(0)/1000),fmt(sum(2)),fmt(sum(3),2),fmt(list.reduce((n,v)=>n+v.centre,0))]);
+    row("comparison",[label,fmt(sum(0)/1000),fmt(sum(2)),fmt(sum(3),2),fmt(list.reduce((n,v)=>n+v.centre,0))]);
   }
   el("speedSummary").textContent=thermalKm && seconds ?
     "Termici inclusi · "+fmt(thermalKm*3600/seconds)+" km/h medi · "+fmt(100*dwell/seconds)+"% del tempo senza spostamento GPS significativo · "+fmt(100*low/thermalKm)+"% dei km sotto 10 km/h e "+fmt(100*high/thermalKm)+"% sopra 70 km/h." : "Nessun tratto termico disponibile.";
-  return {fixed,varying,groups,candidates,chosen,baseline,saved,km,known};
+  return {fixed,groups,candidates,chosen,baseline,saved,km,known};
 }
 const levels={confirmed:"Confermato",secondary:"Fonti secondarie",unverified:"Da verificare"};
 function fleetForPeriod() {
@@ -404,7 +396,6 @@ function renderCatalog() {
 function renderEnvironment() {
   const share=Number(el("share").value);
   const all=el("period").value==="all";
-  const strict=el("reliability").value==="confirmed";
   const source=fleetForPeriod();
   const thermal=source.filter(([,fuel])=>factors.get(fuel)?.[0]);
   const attributed=thermal.filter(([bus])=>data.catalog[bus]?.euro);
@@ -412,27 +403,20 @@ function renderEnvironment() {
   const vi=thermal.filter(([bus])=>data.catalog[bus]?.euro==="VI");
   const distance=list=>list.reduce((sum,v)=>sum+v[2],0);
   el("euroSummary").textContent=thermal.length?
-    "Prima dei filtri · "+vi.length+" Euro VI e "+eev.length+" EEV. Classe attribuita a "+attributed.length+" su "+thermal.length+" termici ("+fmt(100*attributed.length/thermal.length)+"% dei mezzi, "+fmt(100*distance(attributed)/distance(thermal))+"% dei km termici). Classe ignota per "+(thermal.length-attributed.length)+". Le fonti riguardano serie, lotti o gamme. Nessuna verifica sul singolo libretto.":"Nessun termico osservato.";
-  const fleet=source.map(([bus,fuel,km])=>{
-    const info=data.catalog[bus]||{};
-    const excluded=(strict && info.confidence!=="confirmed") ||
-      (el("euroFilter").value==="series" && fuel!=="Elettrico" && info.euro!=="VI") ||
-      (el("euroFilter").value==="eev" && fuel!=="Elettrico" && info.euro!=="EEV");
-    return [bus,excluded?null:fuel,km];
-  });
-  const {fixed,varying,groups,candidates,chosen,baseline,saved,km,known}=scenario(fleet,share);
+    vi.length+" Euro VI e "+eev.length+" EEV. Classe attribuita a "+attributed.length+" su "+thermal.length+" termici ("+fmt(100*attributed.length/thermal.length)+"% dei mezzi, "+fmt(100*distance(attributed)/distance(thermal))+"% dei km termici). Classe ignota per "+(thermal.length-attributed.length)+". Le fonti riguardano serie, lotti o gamme. Nessuna verifica sul singolo libretto.":"Nessun termico osservato.";
+  const {fixed,groups,candidates,chosen,baseline,saved,km,known}=scenario(source,share);
   const period=all ? dateLabel(data.days.at(-1))+" – "+dateLabel(data.days[0])+" · "+data.days.length+" giorni con GPS" : dateLabel(data.day);
   el("day").disabled=all;
   if (all) el("status").textContent="Intero storico · "+period+" · Ogni matricola è conteggiata una sola volta. Le percorrenze includono giornate parziali.";
   else el("status").textContent=data.dayStatus;
   el("percent").textContent=share+"%";
   for (const b of el("presets").children) b.setAttribute("aria-pressed",b.value===String(share));
-  el("scope").textContent=period+" · "+fleet.length+" mezzi con percorrenza · "+fmt(known)+" su "+fmt(km)+" km inclusi nelle stime. Percentuale arrotondata al mezzo più vicino.";
+  el("scope").textContent=period+" · "+source.length+" mezzi con percorrenza · "+fmt(known)+" su "+fmt(km)+" km inclusi nelle stime. Percentuale arrotondata al mezzo più vicino.";
   cards("climate",[["Mezzi termici sostituiti",chosen.length+" su "+candidates.length],["CO₂ evitata",fmt(saved[0]/1000)+" kg"],["Riduzione CO₂",baseline[0]?fmt(100*saved[0]/baseline[0])+"%":"—"]]);
   for (const id of ["pollutants","fuels","chosen"]) el(id).replaceChildren();
   ["CO₂ (kg)","CO (g)","NOx (g)","PM (g)"].forEach((label,i)=>{
     const amount=x=>fmt(x/(i?1:1000),2);
-    row("pollutants",[label,amount(fixed[i]),amount(varying[i]),amount(baseline[i]),amount(Math.max(0,baseline[i]-saved[i])),amount(saved[i]),baseline[i]?fmt(100*saved[i]/baseline[i])+"%":"—"]);
+    row("pollutants",[label,amount(fixed[i]),amount(baseline[i]),amount(Math.max(0,baseline[i]-saved[i])),amount(saved[i]),baseline[i]?fmt(100*saved[i]/baseline[i])+"%":"—"]);
   });
   for (const [key,[count,m]] of groups) row("fuels",[key,count,fmt(m)]);
   for (const v of chosen) row("chosen",[v.bus,v.fuel,classLabel(v),fmt(v.distance),fmt(v.emissions[0]/1000)]);
@@ -509,7 +493,6 @@ function updateLocation() {
 }
 el("period").onchange=()=>{updateLocation();render();};
 el("species").onchange=renderGrid;
-for (const id of ["reliability","strategy","method","euroFilter"]) el(id).onchange=renderEnvironment;
 el("lookup").oninput=renderCatalog;
 el("level").onchange=renderCatalog;
 el("share").oninput=renderEnvironment;
