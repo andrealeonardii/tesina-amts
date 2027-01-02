@@ -91,6 +91,5 @@ summary{font-weight:bold;cursor:pointer;color:#145641}
 #hourKey span:nth-child(2):before{background:#bf781e}
 #hourRead,#coverageText{background:#eaf5ef;padding:14px;border-radius:8px;font-weight:600;color:#164b3d;margin:14px 0}
 #tempi td:nth-child(2){color:#105d49;font-weight:700}
-#variant{width:min(380px,100%)}
 @media(max-width:1100px){#hourChart{grid-template-columns:repeat(12,minmax(0,1fr));row-gap:15px}#hourChart .hourBar{grid-template-rows:18px 110px 18px}}
 @media(max-width:650px){#hourChart{grid-template-columns:repeat(6,minmax(0,1fr))}#hourChart .hourBar{grid-template-rows:16px 70px 16px}#tempi .controls-row>div{flex:1 1 130px}#copertura .controls-row>div{margin:8px 0}}

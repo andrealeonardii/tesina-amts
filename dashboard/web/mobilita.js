@@ -147,28 +147,8 @@ async function loadService(){
     }
   }
 }
-let gpsSerial=0;
-async function checkService(){
-  const stamp=++gpsSerial;
-  el("gpsRows").replaceChildren();
-  if(!service||!el("gpsCheck").open) return;
-  el("gpsNote").textContent="Lettura riscontri GPS…";
-  try{
-    const rows=await getMetrics("/api/copertura/gps?day="+service.day);
-    if(stamp!==gpsSerial) return;
-    const line=el("routeLine").value;
-    const list=Object.keys(rows).filter(l=>!line||l===line).sort(order);
-    el("gpsNote").textContent=list.length?"Tutte le varianti della linea · Almeno due intervalli GPS validi e 300 m osservati per corsa.":"Nessun confronto GPS archiviato per questa selezione.";
-    for(const l of list){
-      const [n,k]=rows[l];
-      row("gpsRows",[l,n,k,fmt((n-k)*100/n)+"%"]);
-    }
-  }catch{if(stamp===gpsSerial)el("gpsNote").textContent="Riscontri GPS non disponibili.";}
-}
-el("gpsCheck").ontoggle=checkService;
 function renderMap(){
   if (!service) return;
-  checkService();
   const {paths,shapes,stops}=service, totals=new Map(),served=new Map();
   for (const p of paths) {
     totals.set(p.line,(totals.get(p.line)||0)+p.count);
@@ -178,11 +158,8 @@ function renderMap(){
     }
   }
   const route=el("routeLine").value;
-  const list=paths.filter(p=>!route||p.line===route).sort((a,b)=>order(a.line,b.line)||b.count-a.count);
+  const entries=paths.filter(p=>!route||p.line===route).sort((a,b)=>order(a.line,b.line)||b.count-a.count);
   const title=p=>p.line+" · "+p.start+" → "+p.end;
-  options("variant",list.map(p=>[p.line+"-"+p.shape,title(p)+" ("+p.count+")"]),"Tutte le varianti");
-  const variant=el("variant").value;
-  const entries=list.filter(p=>!variant||variant===p.line+"-"+p.shape);
   const active=new Set(entries.flatMap(p=>p.stops));
   el("coverageText").textContent=new Set(entries.map(p=>p.line)).size+" linee · "+entries.length+" tracciati · "+fmt(entries.reduce((n,p)=>n+p.count,0),0)+" corse programmate · "+fmt(active.size,0)+" fermate distinte";
   if(!map&&window.L){
@@ -234,7 +211,7 @@ function renderMap(){
     drawn.forEach(x=>x.path.setStyle({opacity:x.path===path?1:.34}));
     path.bringToFront();
     const box=node("div");
-    box.append(node("strong",title(p)),node("p",totals.get(p.line)+" corse sulla linea · "+p.count+" su questa variante"));
+    box.append(node("strong",title(p)),node("p",totals.get(p.line)+" corse sulla linea · "+p.count+" su questo percorso"));
     if(at){
       const xy=map.latLngToLayerPoint(at);
       const others=[...new Set(drawn.filter(x=>x.p.line!==p.line&&x.path.closestLayerPoint(xy)?.distance<=7).map(x=>x.p.line))].sort(order);
@@ -270,8 +247,7 @@ function renderMap(){
   }));
 }
 el("serviceDay").onchange=loadService;
-el("routeLine").onchange=()=>{el("variant").value="";renderMap();};
-el("showStops").onchange=el("variant").onchange=renderMap;
+el("routeLine").onchange=el("showStops").onchange=renderMap;
 // VTT-CR-00544-19, tabella 1. g/km allo scarico per CO2, CO, NOx e PM.
 const factors=new Map([["Gasolio",[1117,.14,.10,.017]],["Metano (CNG)",[1068,.53,.09,.025]],["Elettrico",[0,0,0,0]]]);
 const classLabel=info=>info?.euro==="EEV"?"EEV":info?.euro?"Euro "+info.euro:"Ignota";
