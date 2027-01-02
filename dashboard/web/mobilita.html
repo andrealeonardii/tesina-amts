@@ -44,26 +44,19 @@
       <article><h2 id="lineHeading">Confronto tra linee</h2><p>Le linee più lente sono in alto. Seleziona una linea per vederne il grafico orario.</p>
         <div class="scroll"><table><thead><tr><th>Linea</th><th>Tempo per 1 km</th><th>Velocità media</th><th>Corse osservate</th><th>Distanza totale</th><th>Tempo a bordo totale</th></tr></thead><tbody id="lines"></tbody></table></div>
       </article>
-      <details><summary>Come leggere i tempi e la qualità dei dati</summary><p>Dividiamo il tempo a bordo complessivo per i km percorsi nello stesso periodo, sommando le direzioni. Includiamo code e soste della stessa corsa. Un campione è ridotto sotto 3 corse con movimento o 5 km. Una corsa che attraversa due ore conta in entrambe, una sola volta nel totale giornaliero.</p><p>Seguiamo la progressione lungo il percorso GTFS. Scartiamo posizioni ambigue o oltre 75 m dal tracciato, intervalli oltre 90 secondi, tempi non positivi e salti oltre 100 km/h. Accumuliamo gli avanzamenti quando raggiungono 8 m. Le ore sono locali. I dati del 16 e 17 dicembre 2026 includono corse ricostruite da programmi coincidenti.</p></details>
     </section>
     <section id="copertura" hidden>
       <div class="controls-row">
         <div><label for="serviceDay">Data del servizio</label><select id="serviceDay"></select></div>
         <div><label for="routeLine">Linea</label><select id="routeLine"></select></div>
-        <div><label for="variant">Variante</label><select id="variant"></select></div>
         <label><input id="showStops" type="checkbox"> Fermate attive</label>
         <button id="city">Centro di Catania</button><button id="extent">Inquadra rete</button>
       </div>
       <p id="coverageText"></p><div id="legend"></div>
       <div id="network" aria-label="Corse programmate al giorno per linea"></div>
       <p id="mapHint">Seleziona un tratto per vedere le linee vicine. Ingrandisci la mappa per affiancare i segmenti coincidenti.</p>
-      <article><h2>Corse programmate per linea e variante</h2><p>Lo spessore indica il totale della linea in entrambe le direzioni. Sui singoli rami passano solo le corse della variante.</p>
-        <div class="scroll"><table><thead><tr><th>Linea</th><th>Variante</th><th>Corse della linea</th><th>Corse della variante</th><th>Fermate distinte</th></tr></thead><tbody id="paths"></tbody></table></div></article>
-      <details id="gpsCheck"><summary>Confronta le partenze del giorno civile con il GPS</summary>
-        <p>Questo controllo usa le partenze tra le 00 e le 24 del giorno civile, comprese le corse del servizio precedente partite dopo mezzanotte. I totali possono differire dalla mappa. Una corsa senza riscontro GPS potrebbe essere passata durante una lacuna del feed.</p>
-        <p id="gpsNote"></p><div class="scroll"><table><thead><tr><th>Linea</th><th>Partenze previste</th><th>Con GPS</th><th>Senza riscontro</th></tr></thead><tbody id="gpsRows"></tbody></table></div>
-      </details>
-      <details><summary>Origine dei dati e copertura</summary><p>Ogni corsa programmata conta una volta nel giorno di servizio GTFS, comprese le partenze dopo la mezzanotte indicate oltre le 24. Le fermate sono contate per codice. Clicca su una fermata per conoscere tutte le linee che la servono. La mappa descrive il servizio previsto, senza garantire il passaggio effettivo.</p></details>
+      <article><h2>Corse programmate per linea e percorso</h2><p>Lo spessore indica il totale della linea in entrambe le direzioni. La tabella distingue le corse di ciascun percorso.</p>
+        <div class="scroll"><table><thead><tr><th>Linea</th><th>Da → a</th><th>Corse della linea</th><th>Corse del percorso</th><th>Fermate distinte</th></tr></thead><tbody id="paths"></tbody></table></div></article>
     </section>
     <section id="ottimizzazione" hidden>
       <h2>Ottimizzazione della flotta</h2>
